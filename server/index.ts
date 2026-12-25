@@ -208,7 +208,7 @@ function advisorName(user: SessionUser): string {
   return user.name || "Your growth partner";
 }
 
-const ADMIN_EMAIL = "iftymahirahmed@gmail.com";
+const ADMIN_EMAIL = (process.env.ADMIN_EMAIL || "iftymahirahmed@gmail.com").trim().toLowerCase();
 function isAdminUser(user: SessionUser | null): boolean {
   return !!user && user.email.toLowerCase() === ADMIN_EMAIL;
 }
