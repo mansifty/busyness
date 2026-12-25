@@ -9,6 +9,8 @@ import {
   FolderKanban,
   LayoutDashboard,
   LogOut,
+  Mic,
+  MicOff,
   Mail,
   Megaphone,
   Pencil,
@@ -106,6 +108,8 @@ export function Dashboard({
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [chatInput, setChatInput] = useState("");
   const [chatLoading, setChatLoading] = useState(false);
+  const [voiceMode, setVoiceMode] = useState(false);
+  const [listening, setListening] = useState(false);
   const [chatError, setChatError] = useState("");
   const chatEndRef = useRef<HTMLDivElement>(null);
   const businessId = detail.business.id;
@@ -244,12 +248,52 @@ export function Dashboard({
     try {
       const res = await api.chat(businessId, q);
       setMessages((prev) => [...prev.filter((m) => m.id !== temp.id), res.question, res.answer]);
+      if (voiceMode) {
+        const synth = window.speechSynthesis;
+        if (synth) {
+          const utter = new SpeechSynthesisUtterance(res.answer.content);
+          const voices = synth.getVoices();
+          const maya = voices.find((v) => /maya/i.test(v.name)) || voices.find((v) => /female|woman|samantha|victoria|karen/i.test(v.name) && v.lang.startsWith("en"));
+          if (maya) utter.voice = maya;
+          utter.rate = 0.95;
+          utter.pitch = 1.05;
+          synth.cancel();
+          synth.speak(utter);
+        }
+      }
     } catch (err) {
       setMessages((prev) => prev.filter((m) => m.id !== temp.id));
       setChatInput(q);
       setChatError(err instanceof Error ? err.message : "Busyness could not answer. Try again.");
     } finally {
       setChatLoading(false);
+    }
+  }
+
+  function startListening() {
+    const SR = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
+    if (!SR) {
+      setChatError("Voice input is not supported in this browser. Use Chrome or Edge.");
+      return;
+    }
+    const rec = new SR();
+    rec.lang = "en-US";
+    rec.interimResults = false;
+    rec.maxAlternatives = 1;
+    setListening(true);
+    rec.onresult = (e: any) => {
+      const transcript = e.results?.[0]?.[0]?.transcript?.trim();
+      if (transcript) ask(transcript);
+    };
+    rec.onerror = () => {
+      setListening(false);
+      setChatError("Could not hear you. Try again.");
+    };
+    rec.onend = () => setListening(false);
+    try {
+      rec.start();
+    } catch {
+      setListening(false);
     }
   }
 
@@ -508,6 +552,26 @@ export function Dashboard({
                   maxLength={1200}
                   aria-label="Ask Busyness a question"
                 />
+                <button
+                  type="button"
+                  className={`btn btn-ghost btn-icon ${voiceMode ? "on" : ""}`}
+                  onClick={() => setVoiceMode((v) => !v)}
+                  aria-pressed={voiceMode}
+                  aria-label={voiceMode ? "Turn voice mode off" : "Turn voice mode on"}
+                  title={voiceMode ? "Voice mode on" : "Voice mode off"}
+                >
+                  {voiceMode ? <Mic size={17} /> : <MicOff size={17} />}
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-ghost btn-icon"
+                  onClick={startListening}
+                  disabled={listening || chatLoading}
+                  aria-label="Speak your question"
+                  title="Speak your question"
+                >
+                  <Mic size={17} />
+                </button>
                 <button className="btn btn-primary btn-icon" type="submit" disabled={chatLoading || !chatInput.trim()} aria-label="Send question">
                   <SendHorizontal size={17} />
                 </button>

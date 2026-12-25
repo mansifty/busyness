@@ -10,11 +10,11 @@ function startAmbience(): Engine | null {
   const ctx: AudioContext = new Ctx();
   const master = ctx.createGain();
   master.gain.value = 0;
-  master.gain.linearRampToValueAtTime(0.035, ctx.currentTime + 4.0);
+  master.gain.linearRampToValueAtTime(0.08, ctx.currentTime + 3.0);
 
   const filter = ctx.createBiquadFilter();
   filter.type = "lowpass";
-  filter.frequency.value = 480;
+  filter.frequency.value = 620;
   filter.Q.value = 0.4;
 
   const delay = ctx.createDelay(1.2);
@@ -32,7 +32,6 @@ function startAmbience(): Engine | null {
   wet.connect(master);
   master.connect(ctx.destination);
 
-  // Warm Cmaj9 / Am11 style pad, slowly breathing.
   const voices: { osc: OscillatorNode; gain: GainNode }[] = [];
   const notes = [
     { freq: 65.41, level: 0.060 },
@@ -57,7 +56,6 @@ function startAmbience(): Engine | null {
     voices.push({ osc, gain });
   });
 
-  // Slow filter sweep.
   const lfo = ctx.createOscillator();
   lfo.frequency.value = 0.025;
   const lfoGain = ctx.createGain();
@@ -66,7 +64,6 @@ function startAmbience(): Engine | null {
   lfoGain.connect(filter.frequency);
   lfo.start();
 
-  // Soft air layer with slow swell.
   const bufferSize = ctx.sampleRate * 4;
   const noiseBuffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
   const channel = noiseBuffer.getChannelData(0);
@@ -116,8 +113,8 @@ function startAmbience(): Engine | null {
 }
 
 export function SoundToggle() {
-  // Music starts automatically with the page; the user can switch it off.
   const [on, setOn] = useState(true);
+  const [needsGesture, setNeedsGesture] = useState(false);
   const engineRef = useRef<Engine | null>(null);
 
   function start(): Engine | null {
@@ -128,7 +125,6 @@ export function SoundToggle() {
       return null;
     }
     engineRef.current = engine;
-    // Browsers may keep the context suspended until a user gesture.
     void engine.ctx.resume().catch(() => {});
     return engine;
   }
@@ -140,14 +136,17 @@ export function SoundToggle() {
 
   useEffect(() => {
     const engine = start();
-    // If autoplay is blocked, resume on the first user interaction.
-    if (engine && engine.ctx.state === "suspended") {
+    if (!engine) return;
+    if (engine.ctx.state === "suspended") {
+      setNeedsGesture(true);
       const resume = () => {
-        void engine.ctx.resume().catch(() => {});
+        void engine.ctx.resume().then(() => setNeedsGesture(false)).catch(() => {});
       };
       window.addEventListener("click", resume, { once: true });
       window.addEventListener("keydown", resume, { once: true });
       window.addEventListener("touchstart", resume, { once: true });
+    } else {
+      setNeedsGesture(false);
     }
     return () => {
       engineRef.current?.stop();
@@ -159,23 +158,52 @@ export function SoundToggle() {
     if (on) {
       stop();
       setOn(false);
+      setNeedsGesture(false);
       return;
     }
     const engine = start();
-    if (engine) setOn(true);
+    if (engine) {
+      setOn(true);
+      if (engine.ctx.state === "suspended") setNeedsGesture(true);
+      else setNeedsGesture(false);
+    }
   }
 
   return (
-    <button
-      type="button"
-      className={`sound-toggle glass ${on ? "on" : ""}`}
-      onClick={toggle}
-      aria-pressed={on}
-      aria-label={on ? "Turn ambient sound off" : "Turn ambient sound on"}
-      title={on ? "Ambient sound on" : "Ambient sound off"}
-    >
-      {on ? <Volume2 size={16} /> : <VolumeX size={16} />}
-      <span>{on ? "Sound on" : "Sound off"}</span>
-    </button>
+    <>
+      {needsGesture && on && (
+        <div
+          style={{
+            position: "fixed",
+            left: "50%",
+            bottom: "26px",
+            transform: "translateX(-50%)",
+            zIndex: 140,
+            padding: "10px 16px",
+            borderRadius: "999px",
+            background: "rgba(20,8,2,0.85)",
+            border: "1px solid rgba(255,150,70,0.5)",
+            color: "#ffd08f",
+            fontSize: "12px",
+            fontWeight: 650,
+            boxShadow: "0 0 24px rgba(255,106,0,0.3)",
+            pointerEvents: "none",
+          }}
+        >
+          Tap anywhere to start the ambient sound
+        </div>
+      )}
+      <button
+        type="button"
+        className={`sound-toggle glass ${on ? "on" : ""}`}
+        onClick={toggle}
+        aria-pressed={on}
+        aria-label={on ? "Turn ambient sound off" : "Turn ambient sound on"}
+        title={on ? "Ambient sound on" : "Ambient sound off"}
+      >
+        {on ? <Volume2 size={16} /> : <VolumeX size={16} />}
+        <span>{on ? "Sound on" : "Sound off"}</span>
+      </button>
+    </>
   );
 }
