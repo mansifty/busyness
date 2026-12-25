@@ -1,4 +1,4 @@
-import { existsSync, readdirSync, rmSync } from "node:fs";
+import { existsSync, readdirSync, rmSync, cpSync, mkdirSync } from "node:fs";
 
 if (existsSync("public")) {
   for (const file of readdirSync("public")) {
@@ -28,6 +28,13 @@ if (!result.success) {
   console.error("Build failed:");
   for (const log of result.logs) console.error(log);
   process.exit(1);
+}
+
+if (existsSync("static")) {
+  mkdirSync("public", { recursive: true });
+  for (const file of readdirSync("static")) {
+    cpSync(`static/${file}`, `public/${file}`, { recursive: true, force: true });
+  }
 }
 
 console.log("Built Busyness frontend:");
