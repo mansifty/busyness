@@ -2,7 +2,7 @@
 
 **Date:** December 25, 2026  
 **Scope:** Full application architecture review — no code changes made.  
-**Auditor:** Freebuff (Buffy) automated code inspection.
+**Auditor:** Automated code inspection.
 
 ---
 
