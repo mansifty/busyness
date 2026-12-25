@@ -521,3 +521,46 @@ export function setBusinessAccessExpiry(
     .run(tier, now, tier, expiresAt, paymentRef ? paymentRef.slice(0, 200) : null, now, now, businessId);
   return result.changes > 0;
 }
+
+// Admin per-client notes storage.
+db.exec(`
+  CREATE TABLE IF NOT EXISTS admin_client_notes (
+    id TEXT PRIMARY KEY,
+    business_id TEXT NOT NULL REFERENCES businesses(id) ON DELETE CASCADE,
+    note TEXT NOT NULL,
+    created_by TEXT NOT NULL,
+    created_at TEXT NOT NULL
+  );
+`);
+db.exec("CREATE INDEX IF NOT EXISTS idx_admin_client_notes_business ON admin_client_notes(business_id, created_at);");
+
+export interface AdminClientNoteRow {
+  id: string;
+  business_id: string;
+  note: string;
+  created_by: string;
+  created_at: string;
+}
+
+export function createAdminClientNote(businessId: string, note: string, createdBy: string): string {
+  const id = crypto.randomUUID();
+  db.query("INSERT INTO admin_client_notes (id, business_id, note, created_by, created_at) VALUES (?, ?, ?, ?, ?)").run(
+    id,
+    businessId,
+    note.slice(0, 2000),
+    createdBy.slice(0, 200),
+    new Date().toISOString(),
+  );
+  return id;
+}
+
+export function listAdminClientNotes(businessId: string): AdminClientNoteRow[] {
+  return db
+    .query("SELECT * FROM admin_client_notes WHERE business_id = ? ORDER BY created_at DESC")
+    .all(businessId) as AdminClientNoteRow[];
+}
+
+export function deleteAdminClientNote(id: string): boolean {
+  const result = db.query("DELETE FROM admin_client_notes WHERE id = ?").run(id);
+  return result.changes > 0;
+}

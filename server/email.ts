@@ -1,6 +1,7 @@
 import "./env";
 import { db, type BusinessRow } from "./db";
 import { encryptText } from "./security";
+import { sendAgentMail } from "./agentmail";
 import { formatMoney, formatPct } from "../shared/calc";
 import type {
   AnalysisReport,
@@ -10,6 +11,13 @@ import type {
 } from "../shared/types";
 
 export function getEmailMeta(): { emailReady: boolean; emailFrom: string | null } {
+  const agentMailKey = process.env.AGENTMAIL_API_KEY;
+  if (agentMailKey) {
+    return {
+      emailReady: true,
+      emailFrom: process.env.AGENTMAIL_INBOX || "Busyness agent inbox (AgentMail)",
+    };
+  }
   const key = process.env.RESEND_API_KEY;
   return {
     emailReady: Boolean(key),
@@ -289,11 +297,15 @@ export async function sendEmail(params: {
   text: string;
   replyTo?: string;
 }): Promise<EmailResult> {
+  // AgentMail inbox first when configured; Resend stays as the fallback.
+  if (process.env.AGENTMAIL_API_KEY) {
+    return sendAgentMail({ to: params.to, subject: params.subject, html: params.html, text: params.text });
+  }
   const apiKey = process.env.RESEND_API_KEY;
   if (!apiKey) {
     return {
       status: "not_configured",
-      message: "Automated email is not connected. Add RESEND_API_KEY and EMAIL_FROM to send reports.",
+      message: "Automated email is not connected. Add AGENTMAIL_API_KEY, or RESEND_API_KEY and EMAIL_FROM, to send reports.",
       to: params.to,
     };
   }
@@ -479,7 +491,7 @@ export async function sendReportEmail(params: {
       encryptText(to),
       email.subject,
       result.status,
-      "resend",
+      process.env.AGENTMAIL_API_KEY ? "agentmail" : "resend",
       result.id ?? null,
       result.status === "sent" ? null : result.message.slice(0, 300),
       new Date().toISOString(),

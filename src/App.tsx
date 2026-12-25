@@ -94,13 +94,18 @@ export function App() {
   const [flash, setFlash] = useState(false);
   const [emailStatus, setEmailStatus] = useState<EmailResult | null>(null);
   const [fatal, setFatal] = useState("");
+  const [adminEmail, setAdminEmail] = useState<string | null>(null);
 
   useEffect(() => {
     let cancelled = false;
     (async () => {
-      const m = await api.meta().catch(() => null);
+      const [m, ae] = await Promise.all([
+        api.meta().catch(() => null),
+        api.adminEmail().catch(() => null),
+      ]);
       if (cancelled) return;
       setMeta(m);
+      setAdminEmail(ae?.email ?? null);
       if (shareToken) {
         setBooting(false);
         return;
@@ -325,7 +330,9 @@ export function App() {
     );
   }
 
-  if (user && detail && detail.locked) {
+  const isAdmin = !!user && !!adminEmail && user.email.toLowerCase() === adminEmail.toLowerCase();
+
+  if (user && detail && detail.locked && !isAdmin) {
     return (
       <Paywall
         user={user}
@@ -374,6 +381,7 @@ export function App() {
           }}
           onEmailStatus={(s) => setEmailStatus(s)}
           onDeleteAccount={handleDeleteAccount}
+          adminEmail={adminEmail}
         />
         <AnimatePresence>
           {detailLoading && (

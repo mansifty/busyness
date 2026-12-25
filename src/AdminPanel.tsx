@@ -1,11 +1,13 @@
 import { useEffect, useState, useMemo } from "react";
 import { AnimatePresence, motion } from "framer-motion";
-import { CheckCircle2, Crown, KeyRound, RefreshCw, ShieldCheck, Users, XCircle, Search } from "lucide-react";
+import { CheckCircle2, Crown, KeyRound, RefreshCw, ShieldCheck, Users, XCircle, Search, Mail, StickyNote, Send } from "lucide-react";
+import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, PieChart, Pie, Cell, CartesianGrid } from "recharts";
 import type { AdminClient, AdminInsights, BusinessAccess } from "../shared/types";
 import { api } from "./api";
 import { Logo, Spinner } from "./ui";
 
 export function AdminPanel({ onToast }: { onToast: (m: string) => void }) {
+  const [adminEmail, setAdminEmail] = useState<string>("");
   const [clients, setClients] = useState<AdminClient[]>([]);
   const [insights, setInsights] = useState<AdminInsights | null>(null);
   const [alertSending, setAlertSending] = useState(false);
@@ -19,6 +21,12 @@ export function AdminPanel({ onToast }: { onToast: (m: string) => void }) {
   const [revoking, setRevoking] = useState<string | null>(null);
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState<"all" | "paid" | "locked">("all");
+  const [notesFor, setNotesFor] = useState<AdminClient | null>(null);
+  const [notes, setNotes] = useState<{ id: string; note: string; createdBy: string; createdAt: string }[]>([]);
+  const [notesLoading, setNotesLoading] = useState(false);
+  const [noteText, setNoteText] = useState("");
+  const [savingNote, setSavingNote] = useState(false);
+  const [sendingReportFor, setSendingReportFor] = useState<string | null>(null);
 
   async function load() {
     setLoading(true);
@@ -39,6 +47,7 @@ export function AdminPanel({ onToast }: { onToast: (m: string) => void }) {
 
   useEffect(() => {
     void load();
+    api.adminEmail().then((r) => setAdminEmail(r.email)).catch(() => {});
   }, []);
 
   function openGrant(c: AdminClient) {
@@ -99,9 +108,72 @@ export function AdminPanel({ onToast }: { onToast: (m: string) => void }) {
     return { total, paid, locked, owners, expired, expiringSoon, newThisWeek };
   }, [clients]);
 
+  const growthChartData = useMemo(() => {
+    const buckets: Record<string, number> = {};
+    for (const c of clients) {
+      const d = new Date(c.createdAt);
+      const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+      buckets[key] = (buckets[key] || 0) + 1;
+    }
+    return Object.entries(buckets)
+      .sort(([a], [b]) => a.localeCompare(b))
+      .map(([month, count]) => ({ month, businesses: count }));
+  }, [clients]);
+
+  const planChartData = useMemo(() => {
+    const counts: Record<string, number> = {};
+    for (const c of clients) {
+      const key = c.paid ? c.planName : "Locked";
+      counts[key] = (counts[key] || 0) + 1;
+    }
+    return Object.entries(counts).map(([name, value]) => ({ name, value }));
+  }, [clients]);
+
   const needsApproval = useMemo(() => {
     return clients.filter((c) => !c.paid || (c.expiresAt && new Date(c.expiresAt) < new Date()));
   }, [clients]);
+
+  async function openNotes(c: AdminClient) {
+    setNotesFor(c);
+    setNotes([]);
+    setNoteText("");
+    setNotesLoading(true);
+    try {
+      const res = await api.adminClientNotes(c.id);
+      setNotes(res.notes);
+    } catch (err) {
+      onToast(err instanceof Error ? err.message : "Could not load notes.");
+    } finally {
+      setNotesLoading(false);
+    }
+  }
+
+  async function saveNote() {
+    if (!notesFor || !noteText.trim()) return;
+    setSavingNote(true);
+    try {
+      const res = await api.adminAddClientNote(notesFor.id, noteText.trim());
+      setNotes((prev) => [{ id: res.id, businessId: notesFor.id, note: noteText.trim(), createdBy: adminEmail, createdAt: new Date().toISOString() }, ...prev]);
+      setNoteText("");
+      onToast("Note saved.");
+    } catch (err) {
+      onToast(err instanceof Error ? err.message : "Could not save note.");
+    } finally {
+      setSavingNote(false);
+    }
+  }
+
+  async function sendReportToClient(c: AdminClient) {
+    setSendingReportFor(c.id);
+    try {
+      const res = await api.adminSendReport(c.id);
+      onToast(res.emailStatus.status === "sent" ? `Report sent to ${c.ownerEmail}.` : res.emailStatus.message);
+    } catch (err) {
+      onToast(err instanceof Error ? err.message : "Could not send report.");
+    } finally {
+      setSendingReportFor(null);
+    }
+  }
 
   const filtered = useMemo(() => {
     let list = clients;
@@ -134,7 +206,7 @@ export function AdminPanel({ onToast }: { onToast: (m: string) => void }) {
         <div>
           <span className="section-kicker"><Crown size={13} /> Admin panel</span>
           <h1>All clients</h1>
-          <p>Only Mahir Ahmed (iftymahirahmed@gmail.com) can view and change memberships. New sign-ups appear here. Grant or deny access per business.</p>
+          <p>Only {adminEmail || "the configured admin"} can view and change memberships. New sign-ups appear here. Grant or deny access per business.</p>
         </div>
         <div className="page-head-actions">
           <button className="btn btn-ghost" onClick={load} disabled={loading}>
@@ -190,6 +262,35 @@ export function AdminPanel({ onToast }: { onToast: (m: string) => void }) {
             <span className="stat-label">Paid conversion</span>
             <strong className="stat-value">{stats.total > 0 ? Math.round((stats.paid / stats.total) * 100) : 0}%</strong>
           </div>
+        </div>
+      </div>
+
+      {/* Growth charts */}
+      <div className="admin-charts-grid" style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 16, marginBottom: 24 }}>
+        <div className="glass" style={{ padding: 16 }}>
+          <h3 style={{ marginTop: 0 }}>Businesses created over time</h3>
+          <ResponsiveContainer width="100%" height={220}>
+            <BarChart data={growthChartData}>
+              <CartesianGrid strokeDasharray="3 3" />
+              <XAxis dataKey="month" />
+              <YAxis allowDecimals={false} />
+              <Tooltip />
+              <Bar dataKey="businesses" fill="#f97316" />
+            </BarChart>
+          </ResponsiveContainer>
+        </div>
+        <div className="glass" style={{ padding: 16 }}>
+          <h3 style={{ marginTop: 0 }}>Revenue breakdown by plan</h3>
+          <ResponsiveContainer width="100%" height={220}>
+            <PieChart>
+              <Pie data={planChartData} dataKey="value" nameKey="name" outerRadius={80} label>
+                {planChartData.map((_, i) => (
+                  <Cell key={i} fill={["#f97316", "#fb923c", "#fdba74", "#94a3b8"][i % 4]} />
+                ))}
+              </Pie>
+              <Tooltip />
+            </PieChart>
+          </ResponsiveContainer>
         </div>
       </div>
 
@@ -370,6 +471,21 @@ export function AdminPanel({ onToast }: { onToast: (m: string) => void }) {
                         {revoking === c.id ? <Spinner label="…" /> : <><XCircle size={14} /> Revoke</>}
                       </button>
                     )}
+                    <button
+                      className="btn btn-ghost btn-sm"
+                      onClick={() => sendReportToClient(c)}
+                      disabled={sendingReportFor === c.id}
+                      title="Send analysis report to client"
+                    >
+                      {sendingReportFor === c.id ? <Spinner label="…" /> : <><Mail size={14} /> Report</>}
+                    </button>
+                    <button
+                      className="btn btn-ghost btn-sm"
+                      onClick={() => openNotes(c)}
+                      title="Client notes"
+                    >
+                      <StickyNote size={14} /> Notes
+                    </button>
                   </td>
                 </tr>
               ))}
@@ -382,6 +498,43 @@ export function AdminPanel({ onToast }: { onToast: (m: string) => void }) {
           </table>
         </div>
       </div>
+
+      <AnimatePresence>
+        {notesFor && (
+          <motion.div className="modal-backdrop" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={() => setNotesFor(null)}>
+            <motion.div className="modal glass" initial={{ opacity: 0, y: 22, scale: 0.96 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, y: 14 }} onClick={(e) => e.stopPropagation()}>
+              <div className="modal-head">
+                <div>
+                  <span className="section-kicker">Client notes</span>
+                  <h2>{notesFor.name}</h2>
+                  <p>Owner: {notesFor.ownerEmail}. Private notes only you can see.</p>
+                </div>
+                <button className="icon-btn" onClick={() => setNotesFor(null)} aria-label="Close">✕</button>
+              </div>
+              <label className="field">
+                <span>Add note</span>
+                <textarea value={noteText} onChange={(e) => setNoteText(e.target.value)} rows={3} placeholder="Observations, follow-ups, agreements…" />
+              </label>
+              <div className="modal-actions">
+                <button className="btn btn-ghost" onClick={() => setNotesFor(null)}>Close</button>
+                <button className="btn btn-primary" onClick={saveNote} disabled={savingNote || !noteText.trim()}>
+                  {savingNote ? <Spinner label="Saving…" /> : <><StickyNote size={16} /> Save note</>}
+                </button>
+              </div>
+              <div style={{ marginTop: 16 }}>
+                {notesLoading && <Spinner label="Loading notes…" />}
+                {!notesLoading && notes.length === 0 && <p>No notes yet.</p>}
+                {notes.map((n) => (
+                  <div key={n.id} className="glass" style={{ padding: 12, marginBottom: 8 }}>
+                    <p style={{ margin: 0, whiteSpace: "pre-wrap" }}>{n.note}</p>
+                    <span className="td-sub">{n.createdBy} · {new Date(n.createdAt).toLocaleString()}</span>
+                  </div>
+                ))}
+              </div>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
 
       <AnimatePresence>
         {grantFor && (

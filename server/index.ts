@@ -30,6 +30,9 @@ import {
   getBusinessRowById,
   adminGrantMembership,
   adminRevokeAccess,
+  createAdminClientNote,
+  listAdminClientNotes,
+  deleteAdminClientNote,
   verifyPassword,
   createAccessOtp,
   findValidAccessOtp,
@@ -67,6 +70,7 @@ import { getAiMeta } from "./ai";
 import { analyzeBusiness, askAnalyst, buildRulesReport } from "./analyst";
 import { computeAdminInsights } from "./admin-insights";
 import { routeQuestion } from "./agents/orchestrator";
+import { getAgentMailMeta, handleAgentMailWebhook } from "./agentmail";
 import { getEmailMeta, sendAccessOtpEmail, sendPasswordResetEmail, sendReportEmail, buildMembershipExpiryEmail, sendEmail } from "./email";
 import { getOutboundMeta, generateCallBrief, placeOutboundCall, syncOutboundCall, type ProspectSeed } from "./outreach";
 import { startAutomations } from "./automations";
@@ -306,14 +310,21 @@ function getOwnedBusiness(user: SessionUser, id: string): BusinessRow {
   return row;
 }
 
-function absoluteDetail(row: BusinessRow, origin: string): BusinessDetailResponse {
-  if (!rowAccess(row).paid) return lockedDetail(row);
+function absoluteDetail(row: BusinessRow, origin: string, isAdminOwner = false): BusinessDetailResponse {
+  const access = isAdminOwner && !rowAccess(row).paid
+    ? { tier: "diagnostic" as const, paid: true, planName: "Growth Diagnostic", paidAt: row.paid_at, expiresAt: row.access_expires_at, autoRenew: false }
+    : rowAccess(row);
+  if (!access.paid) return lockedDetail(row);
   const detail = decryptRow(row);
   const link = shareLink(origin, row);
-  return { ...detail, locked: false, shareUrl: link ?? undefined };
+  const effectiveAccess = isAdminOwner && !rowAccess(row).paid
+    ? { tier: "diagnostic" as const, paid: true, planName: "Growth Diagnostic", paidAt: row.paid_at, expiresAt: row.access_expires_at, autoRenew: false }
+    : rowAccess(row);
+  return { ...detail, access: effectiveAccess, locked: false, shareUrl: link ?? undefined };
 }
 
-function requirePaid(row: BusinessRow): void {
+function requirePaid(row: BusinessRow, isAdminOwner = false): void {
+  if (isAdminOwner) return;
   if (!rowAccess(row).paid) {
     throw new HttpError(402, "This review is locked or expired. Choose a paid plan to unlock the full analysis and client tools.");
   }
@@ -408,8 +419,11 @@ async function handleGoogleSheetSync(user: SessionUser): Promise<Response> {
   return json(result);
 }
 
-function makeSummary(row: BusinessRow): BusinessSummary {
-  const access = rowAccess(row);
+function makeSummary(row: BusinessRow, isAdminOwner = false): BusinessSummary {
+  const baseAccess = rowAccess(row);
+  const access = isAdminOwner && !baseAccess.paid
+    ? { tier: "diagnostic" as const, paid: true, planName: "Growth Diagnostic", paidAt: row.paid_at, expiresAt: row.access_expires_at, autoRenew: false }
+    : baseAccess;
   if (!access.paid) {
     return {
       id: row.id,
@@ -685,7 +699,8 @@ async function handleBusinesses(
 
   if (path === "/api/businesses" && req.method === "GET") {
     const rows = listBusinessRows(user.id);
-    return json({ businesses: rows.map(makeSummary) });
+    const adminOwner = isAdminUser(user);
+    return json({ businesses: rows.map((r) => makeSummary(r, adminOwner)) });
   }
 
   if (path === "/api/businesses" && req.method === "POST") {
@@ -725,7 +740,7 @@ async function handleBusinesses(
     );
     const row = getOwnedBusiness(user, id);
     // New reviews are locked until payment is confirmed. The report is stored encrypted and ready.
-    return json({ ...absoluteDetail(row, origin), advisorName: advisorName(user) }, 201);
+    return json({ ...absoluteDetail(row, origin, isAdminUser(user)), advisorName: advisorName(user) }, 201);
   }
 
   const idMatch = path.match(/^\/api\/businesses\/([a-f0-9-]{36})(?:\/(analyze|send-report|chat|export|checkout|auto-renew|share-link\/revoke|share-link\/regenerate))?$/);
@@ -735,7 +750,7 @@ async function handleBusinesses(
 
   if (!action && req.method === "GET") {
     const row = getOwnedBusiness(user, id);
-    return json({ ...absoluteDetail(row, origin), advisorName: advisorName(user) });
+    return json({ ...absoluteDetail(row, origin, isAdminUser(user)), advisorName: advisorName(user) });
   }
 
   if (!action && req.method === "PUT") {
@@ -774,7 +789,7 @@ async function handleBusinesses(
       user.id,
     );
     const updated = getOwnedBusiness(user, id);
-    return json({ ...absoluteDetail(updated, origin), advisorName: advisorName(user) });
+    return json({ ...absoluteDetail(updated, origin, isAdminUser(user)), advisorName: advisorName(user) });
   }
 
   if (!action && req.method === "DELETE") {
@@ -803,7 +818,7 @@ async function handleBusinesses(
   if (action === "analyze" && req.method === "POST") {
     requireRate(`analyze:${user.id}`, 20, 10 * 60_000, "Too many analyses in a short time.");
     const row = getOwnedBusiness(user, id);
-    requirePaid(row);
+    requirePaid(row, isAdminUser(user));
     const detail = decryptRow(row);
     const competitorChecks = await collectCompetitorChecks(detail.input.stakeholder.competitors || "");
     const report = await analyzeBusiness(detail.input, detail.websiteSnapshot, { competitorChecks });
@@ -813,13 +828,13 @@ async function handleBusinesses(
         analysis_at = ?, updated_at = ? WHERE id = ? AND user_id = ?`,
     ).run(encryptJson(report), report.source, report.model, report.provider, report.generatedAt, now, id, user.id);
     const updated = getOwnedBusiness(user, id);
-    return json({ ...absoluteDetail(updated, origin), advisorName: advisorName(user) });
+    return json({ ...absoluteDetail(updated, origin, isAdminUser(user)), advisorName: advisorName(user) });
   }
 
   if (action === "send-report" && req.method === "POST") {
     requireRate(`email:${user.id}`, 20, 10 * 60_000, "Too many email requests.");
     const row = getOwnedBusiness(user, id);
-    requirePaid(row);
+    requirePaid(row, isAdminUser(user));
     const detail = decryptRow(row);
     if (!detail.input.contactEmail) {
       throw new HttpError(400, "Add a report email address for this business first.");
@@ -839,7 +854,7 @@ async function handleBusinesses(
   }
 
   if (action === "chat" && req.method === "GET") {
-    requirePaid(getOwnedBusiness(user, id));
+    requirePaid(getOwnedBusiness(user, id), isAdminUser(user));
     const rows = db
       .query("SELECT * FROM messages WHERE business_id = ? AND user_id = ? ORDER BY created_at ASC LIMIT 60")
       .all(id, user.id) as { id: string; role: "user" | "assistant"; content_enc: string; created_at: string }[];
@@ -855,7 +870,7 @@ async function handleBusinesses(
   if (action === "chat" && req.method === "POST") {
     requireRate(`chat:${user.id}`, 40, 60_000, "Too many questions in a short time.");
     const row = getOwnedBusiness(user, id);
-    requirePaid(row);
+    requirePaid(row, isAdminUser(user));
     const body = await readJson(req);
     const question = typeof body.question === "string" ? body.question.trim().slice(0, 1200) : "";
     if (question.length < 2) throw new HttpError(400, "Ask a question first.");
@@ -892,7 +907,7 @@ async function handleBusinesses(
     requireRate(`auto-renew:${user.id}`, 30, 10 * 60_000, "Too many changes in a short time.");
     const row = getOwnedBusiness(user, id);
     const access = rowAccess(row);
-    requirePaid(row);
+    requirePaid(row, isAdminUser(user));
     if (access.tier !== "retainer") {
       throw new HttpError(400, "Auto-renew is only for the monthly Boardroom Partner plan.");
     }
@@ -931,7 +946,7 @@ async function handleBusinesses(
 
   if (action === "export" && req.method === "GET") {
     const row = getOwnedBusiness(user, id);
-    requirePaid(row);
+    requirePaid(row, isAdminUser(user));
     const detail = decryptRow(row);
     const bytes = await buildPowerBiPack(detail.input, detail.metrics, detail.report);
     const slug = detail.input.businessName.replace(/[^a-z0-9]+/gi, "-").replace(/^-|-$/g, "").toLowerCase() || "business";
@@ -1128,6 +1143,23 @@ async function handleOutreach(
   }
 
   return null;
+}
+
+async function handleAgentMailWebhookRoute(req: Request): Promise<Response> {
+  const declared = Number(req.headers.get("content-length") || 0);
+  if (declared > 1_000_000) throw new HttpError(413, "Request is too large.");
+  const raw = await req.text();
+  if (raw.length > 1_000_000) throw new HttpError(413, "Request is too large.");
+  const result = await handleAgentMailWebhook(raw, req.headers);
+  if (result.status !== 200) {
+    logAudit("agentmail.webhook_rejected", { actor: "agentmail", detail: { reason: String(result.body.error || "rejected") } });
+  } else if (result.body.replied) {
+    logAudit("agentmail.reply_received", {
+      actor: "agentmail",
+      detail: { inboxId: result.body.inboxId, messageId: result.body.messageId },
+    });
+  }
+  return json(result.body, result.status);
 }
 
 async function handleStripeWebhook(req: Request, url: URL): Promise<Response> {
@@ -1396,6 +1428,10 @@ async function handleRequest(req: Request): Promise<Response> {
     return handleStripeWebhook(req, url);
   }
 
+  if (path === "/api/webhooks/agentmail" && req.method === "POST") {
+    return handleAgentMailWebhookRoute(req);
+  }
+
   if (path === "/api/admin/unlock" && req.method === "POST") {
     return handleAdminUnlock(req, url);
   }
@@ -1574,9 +1610,78 @@ async function handleRequest(req: Request): Promise<Response> {
     return json({ ok: true, businessId, access });
   }
 
+  // Admin: per-client notes.
+  const adminNotesMatch = path.match(/^\/api\/admin\/clients\/([a-f0-9-]{36})\/notes(?:\/([a-f0-9-]{36}))?$/);
+  if (adminNotesMatch && (req.method === "GET" || req.method === "POST" || req.method === "DELETE")) {
+    const user = currentUser(req);
+    if (!user || !isAdminUser(user)) return fail("Not allowed.", 403);
+    const businessId = adminNotesMatch[1];
+    const noteId = adminNotesMatch[2];
+    if (req.method === "GET") {
+      const rows = listAdminClientNotes(businessId);
+      const notes = rows.map((r) => ({
+        id: r.id,
+        businessId: r.business_id,
+        note: r.note,
+        createdBy: r.created_by,
+        createdAt: r.created_at,
+      }));
+      return json({ notes });
+    }
+    if (req.method === "POST") {
+      const body = await readJson(req);
+      const note = typeof body.note === "string" ? body.note.trim() : "";
+      if (note.length < 1) return fail("Enter a note.", 400);
+      const id = createAdminClientNote(businessId, note, user.email);
+      return json({ ok: true, id });
+    }
+    if (req.method === "DELETE" && noteId) {
+      const ok = deleteAdminClientNote(noteId);
+      return json({ ok });
+    }
+  }
+
+  // Admin: send analysis report to a client.
+  if (path === "/api/admin/send-report" && req.method === "POST") {
+    const user = currentUser(req);
+    if (!user || !isAdminUser(user)) return fail("Not allowed.", 403);
+    const body = await readJson(req);
+    const businessId = typeof body.businessId === "string" ? body.businessId : "";
+    if (!/^[a-f0-9-]{36}$/.test(businessId)) return fail("Enter a valid business id.", 400);
+    const row = getBusinessRowById(businessId);
+    if (!row) return fail("Business not found.", 404);
+    const owner = findUserById(row.user_id);
+    if (!owner?.email) return fail("Owner email not found.", 404);
+    // Ensure a share link exists.
+    let shareToken = row.share_token;
+    if (!shareToken) {
+      shareToken = randomToken(24);
+      setBusinessShareToken(row.user_id, businessId, shareToken);
+      row.share_token = shareToken;
+    }
+    const detail = decryptRow(row);
+    const link = shareLink(appOrigin(url), { ...row, share_token: shareToken });
+    if (!link) return fail("Could not create client link.", 500);
+    const emailStatus = await sendReportEmail({
+      row,
+      userId: row.user_id,
+      advisorName: user.name || "Your growth partner",
+      input: detail.input,
+      metrics: detail.metrics,
+      report: detail.report,
+      shareUrl: link,
+    });
+    logAudit("admin.send_report", { actor: user.email, businessId, detail: { to: owner.email, status: emailStatus.status } });
+    return json({ emailStatus, shareUrl: link });
+  }
+
   if (path === "/api/admin/me" && req.method === "GET") {
     const user = currentUser(req);
     return json({ isAdmin: isAdminUser(user) });
+  }
+
+  if (path === "/api/admin/email" && req.method === "GET") {
+    return json({ email: ADMIN_EMAIL });
   }
 
   if (path.startsWith("/api/auth/")) {
@@ -1702,6 +1807,8 @@ console.log(`  AI:       ${meta.aiReady ? meta.aiLabel : "built-in analyst engin
 console.log(`  Email:    ${email.emailReady ? `Resend (${email.emailFrom})` : "not connected (add RESEND_API_KEY + EMAIL_FROM; OTP codes are logged only in local development)"}`);
 console.log(`  Calls:    ${outbound.outboundReady ? "Bland AI connected" : "not connected (add BLAND_API_KEY)"}`);
 console.log(`  Sheet:    ${getGoogleSheetMeta().googleSheetReady ? "Google Sheet sync configured" : "not connected (add GOOGLE_SHEET_WEBHOOK_URL + GOOGLE_SHEET_KEY)"}`);
+const agentMail = getAgentMailMeta();
+console.log(`  AgentMail: ${agentMail.agentMailReady ? `agent inbox ready${agentMail.agentMailInbox ? ` (${agentMail.agentMailInbox})` : ""} · replies via /api/webhooks/agentmail` : "not connected (add AGENTMAIL_API_KEY)"}`);
 console.log(`  Static:   ${existsSync(PUBLIC_DIR) ? PUBLIC_DIR : "public folder missing — run bun run build"}`);
 console.log("");
 startAutomations();

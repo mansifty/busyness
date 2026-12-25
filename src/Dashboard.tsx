@@ -79,6 +79,7 @@ export function Dashboard({
   onDetailChange,
   onEmailStatus,
   onDeleteAccount,
+  adminEmail,
 }: {
   user: User;
   meta: MetaResponse | null;
@@ -93,6 +94,7 @@ export function Dashboard({
   onDetailChange: (detail: BusinessDetail) => void;
   onEmailStatus: (status: EmailResult) => void;
   onDeleteAccount: (password: string) => Promise<void>;
+  adminEmail?: string | null;
 }) {
   const [tab, setTab] = useState<Tab>("overview");
   const [showBoardroom, setShowBoardroom] = useState(false);
@@ -110,7 +112,7 @@ export function Dashboard({
   const [chatError, setChatError] = useState("");
   const chatEndRef = useRef<HTMLDivElement>(null);
   const businessId = detail.business.id;
-  const isAdmin = user.email.toLowerCase() === "iftymahirahmed@gmail.com";
+  const isAdmin = !!adminEmail && user.email.toLowerCase() === adminEmail.toLowerCase();
 
   function toast(message: string) {
     setToastMessage(message);

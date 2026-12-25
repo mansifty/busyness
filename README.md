@@ -36,6 +36,14 @@ See `.env.example`. In production (`NODE_ENV=production`) you must set
 `ADMIN_UNLOCK_CODE` and provide bank/payment details. The app refuses to start
 without the encryption key.
 
+## AgentMail agent inbox
+
+AgentMail gives Busyness its own email inbox. When `AGENTMAIL_API_KEY` is set, the
+report, alert, membership and OTP emails send from that inbox, and the agent answers
+inbound replies. Set `AGENTMAIL_WEBHOOK_SECRET` (the `whsec_...` signing secret from
+AgentMail) and point an AgentMail webhook for `message.received` at
+`${APP_URL}/api/webhooks/agentmail`. Set `AGENTMAIL_INBOX` to reuse an existing inbox.
+
 ## Google Sheet sync
 
 To keep all client records in your own Google Sheet, follow

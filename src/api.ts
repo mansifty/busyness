@@ -59,6 +59,7 @@ export const api = {
     request<{ ok: boolean }>("/api/auth/reset-password", "POST", { email, code, password }),
   deleteAccount: (password: string) => request<{ ok: boolean }>("/api/account/delete", "POST", { password }),
   adminMe: () => request<{ isAdmin: boolean }>("/api/admin/me"),
+  adminEmail: () => request<{ email: string }>("/api/admin/email"),
   adminClients: () => request<{ clients: AdminClient[] }>("/api/admin/clients"),
   adminInsights: () => request<{ insights: AdminInsights }>("/api/admin/insights"),
   adminSendExpiryAlerts: () => request<{ results: { business: string; email: string; status: string }[]; sent: number }>("/api/admin/send-expiry-alerts", "POST"),
@@ -74,6 +75,16 @@ export const api = {
       "POST",
       { businessId },
     ),
+  adminClientNotes: (businessId: string) =>
+    request<{ notes: { id: string; businessId: string; note: string; createdBy: string; createdAt: string }[] }>(
+      `/api/admin/clients/${businessId}/notes`,
+    ),
+  adminAddClientNote: (businessId: string, note: string) =>
+    request<{ ok: boolean; id: string }>(`/api/admin/clients/${businessId}/notes`, "POST", { note }),
+  adminDeleteClientNote: (noteId: string, businessId: string) =>
+    request<{ ok: boolean }>(`/api/admin/clients/${businessId}/notes/${noteId}`, "DELETE"),
+  adminSendReport: (businessId: string) =>
+    request<{ emailStatus: EmailResult; shareUrl: string }>("/api/admin/send-report", "POST", { businessId }),
 
   businesses: () => request<{ businesses: BusinessSummary[] }>("/api/businesses"),
   business: (id: string) => request<BusinessDetailResponse>(`/api/businesses/${id}`),
