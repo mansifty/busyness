@@ -168,6 +168,27 @@ export function buildRulesReport(
 
   const beShort = m.breakEvenRevenue === null ? "Break-even is not reachable at the current negative gross margin." : `Break-even is ${money(m.breakEvenRevenue)} a month. Revenue is ${m.breakEvenGap > 0 ? `${money(m.breakEvenGap)} below` : `${money(Math.abs(m.breakEvenGap))} above`} it.`;
   const marketingTalk = mk.spend === 0 ? `Marketing is not measured yet. We need one 14-day test with a capped budget and a clear cost per customer.` : `Every ${money(1)} of marketing returns ${money(mk.mer ?? 0)} in total revenue (MER ${formatMultiple(mk.mer)}).${mk.cac !== null ? ` Each new customer costs ${money(mk.cac)}${mk.estimatedGrossProfitPerNewCustomer !== null ? ` against about ${money(mk.estimatedGrossProfitPerNewCustomer)} of first-order gross profit` : ""}.` : ""} The next move is to shift budget behind ${heroProduct.name} and retention, not add spend blindly.`;
+
+  const dataGaps: string[] = [];
+  if (!input.cash.previousMonthRevenue) dataGaps.push("Last month's revenue was not provided, so growth cannot be checked.");
+  if (mk.visitors === 0) dataGaps.push("Website visitors or sessions were not provided, so conversion cannot be checked.");
+  if (mk.leads === 0) dataGaps.push("Leads were not provided, so lead-to-customer follow-up cannot be checked.");
+  if (mk.newCustomers === 0) dataGaps.push("New customers were not provided, so CAC cannot be measured.");
+  if (mk.returningCustomers === 0) dataGaps.push("Returning customers were not provided, so repeat rate and customer lifetime value cannot be measured.");
+  if (mk.spend === 0) dataGaps.push("Marketing spend was not recorded, so MER and ROAS cannot be measured.");
+  if (m.overheadsTotal === 0) dataGaps.push("Overheads are zero. If payroll, rent, or software exist, profit is overstated.");
+  if (m.totalCogs === 0) dataGaps.push("Unit costs are zero. Include product cost, packaging, delivery, payment fees, and returns.");
+  if (input.finance.taxRatePct === 0) dataGaps.push("Tax rate is 0%, so net profit is before tax.");
+  if (m.loanBalance > 0 && m.monthlyLoanPayment === 0) dataGaps.push("A loan balance exists but no monthly repayment is recorded. DSCR and cash runway are incomplete.");
+  dataGaps.push("Per-campaign spend and attributed revenue are missing. True ROAS needs this.");
+  dataGaps.push("Overhead, marketing, depreciation, and interest are allocated to products by revenue share. Confirm this matches how the business is managed.");
+  dataGaps.push("Owner salary or drawings are not separated. If the owner is not on payroll, profit is overstated.");
+  if (!input.contactEmail) dataGaps.push("No report email was provided, so the automated summary email was not sent.");
+  if (!snapshot?.scanned) dataGaps.push("Website content was not scanned. Analysis relies on the data provided.");
+  if (!input.stakeholder?.mission?.trim()) dataGaps.push("Stakeholder mission and goals were not provided. Add them so the support plan follows the stakeholder's own words.");
+  if (!input.stakeholder?.competitors?.trim()) dataGaps.push("No competitor names or links were provided, so no competitor public page was checked. Market comparison uses sector benchmark ranges only.");
+  for (const w of dataQualityWarnings(input)) dataGaps.push(`Data quality: ${w}`);
+
   const executiveBrief = agentBuildExecutiveBrief(input, m, {executiveSummary, actionPlan, marketingPlan}, {name: worstProduct.name, netProfit: worstProduct.netProfit}, {name: heroProduct.name, netProfit: heroProduct.netProfit}, hasLoss, lossCount, totalLeak, beShort, marketingTalk, channels, playbook);
 
   return {
@@ -184,7 +205,7 @@ export function buildRulesReport(
     kpiCorrections,
     marketingPlan,
     actionPlan,
-    dataGaps: [],
+    dataGaps: dataGaps.slice(0, 12),
     executiveBrief,
     marketResearch,
     stakeholderAlignment,
