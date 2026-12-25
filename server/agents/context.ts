@@ -22,7 +22,7 @@ export function buildContextInsights(input: BusinessInput, m: Metrics): DeepSign
       title: "Country-specific menu and pricing",
       headline: `Adapt the offer to ${country}`,
       detail: `Taste, portion size, spice level, and price tolerance differ by country and even by city. Test the menu locally, source ingredients locally to cut cost and lead time, and set prices against local competitors, not against your home market.`,
-      severity: "info",
+      severity: "opportunity",
     });
     const lossProducts = m.products.filter((p) => p.netProfit < -0.005);
     if (lossProducts.length > 0) {
@@ -38,21 +38,21 @@ export function buildContextInsights(input: BusinessInput, m: Metrics): DeepSign
       title: "Country-specific demand and shipping",
       headline: `Adapt assortment and delivery to ${country}`,
       detail: `Buying habits, payment methods, and delivery expectations differ by country. Localise the product mix, offer local payment options, and set shipping promises you can keep. Seasonal peaks (holidays, festivals) should drive inventory 6 to 8 weeks ahead.`,
-      severity: "info",
+      severity: "opportunity",
     });
   } else if (sector === "Manufacturing" || sector === "Wholesale & Distribution") {
     signals.push({
       title: "Seasonal production planning",
       headline: "Smooth production across the year",
       detail: `In ${country}, demand has seasonal peaks. Build inventory ahead of peak season and avoid over-production in slow months to protect cash. Track raw-material prices by season and buy ahead when prices are low.`,
-      severity: "info",
+      severity: "opportunity",
     });
   } else {
     signals.push({
       title: "Local market context",
       headline: `Adapt to ${country}`,
       detail: `Costs, prices, and demand patterns in ${country} may differ from your assumptions. Validate pricing, payment, and delivery against local competitors before scaling.`,
-      severity: "info",
+      severity: "opportunity",
     });
   }
 
