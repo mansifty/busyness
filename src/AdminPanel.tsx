@@ -1,6 +1,6 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, useMemo } from "react";
 import { AnimatePresence, motion } from "framer-motion";
-import { CheckCircle2, Crown, KeyRound, RefreshCw, ShieldCheck, Users } from "lucide-react";
+import { CheckCircle2, Crown, KeyRound, RefreshCw, ShieldCheck, Users, XCircle, Search } from "lucide-react";
 import type { AdminClient, BusinessAccess } from "../shared/types";
 import { api } from "./api";
 import { Logo, Spinner } from "./ui";
@@ -13,6 +13,9 @@ export function AdminPanel({ onToast }: { onToast: (m: string) => void }) {
   const [plan, setPlan] = useState<"diagnostic" | "retainer">("diagnostic");
   const [days, setDays] = useState(7);
   const [granting, setGranting] = useState(false);
+  const [revoking, setRevoking] = useState<string | null>(null);
+  const [search, setSearch] = useState("");
+  const [filter, setFilter] = useState<"all" | "paid" | "locked">("all");
 
   async function load() {
     setLoading(true);
@@ -58,6 +61,51 @@ export function AdminPanel({ onToast }: { onToast: (m: string) => void }) {
     }
   }
 
+  async function handleRevoke(c: AdminClient) {
+    if (!confirm(`Revoke access for ${c.name}? The business will be locked until payment.`)) return;
+    setRevoking(c.id);
+    try {
+      const res = await api.adminRevokeAccess(c.id);
+      onToast(`Access revoked for ${c.name}.`);
+      setClients((prev) =>
+        prev.map((cl) =>
+          cl.id === c.id
+            ? { ...cl, accessTier: res.access.tier, paid: res.access.paid, planName: res.access.planName, expiresAt: res.access.expiresAt, paidAt: res.access.paidAt }
+            : cl,
+        ),
+      );
+    } catch (err) {
+      onToast(err instanceof Error ? err.message : "Could not revoke access.");
+    } finally {
+      setRevoking(null);
+    }
+  }
+
+  const stats = useMemo(() => {
+    const total = clients.length;
+    const paid = clients.filter((c) => c.paid).length;
+    const locked = clients.filter((c) => !c.paid).length;
+    const owners = new Set(clients.map((c) => c.ownerId)).size;
+    return { total, paid, locked, owners };
+  }, [clients]);
+
+  const filtered = useMemo(() => {
+    let list = clients;
+    if (filter === "paid") list = list.filter((c) => c.paid);
+    if (filter === "locked") list = list.filter((c) => !c.paid);
+    if (search.trim()) {
+      const q = search.trim().toLowerCase();
+      list = list.filter(
+        (c) =>
+          c.name.toLowerCase().includes(q) ||
+          c.ownerName.toLowerCase().includes(q) ||
+          c.ownerEmail.toLowerCase().includes(q) ||
+          c.sector.toLowerCase().includes(q),
+      );
+    }
+    return list;
+  }, [clients, filter, search]);
+
   if (loading) {
     return (
       <div className="full-loader-page">
@@ -72,7 +120,7 @@ export function AdminPanel({ onToast }: { onToast: (m: string) => void }) {
         <div>
           <span className="section-kicker"><Crown size={13} /> Admin panel</span>
           <h1>All clients</h1>
-          <p>Only Mahir Ahmed (iftymahirahmed@gmail.com) can view and change memberships.</p>
+          <p>Only Mahir Ahmed (iftymahirahmed@gmail.com) can view and change memberships. New sign-ups appear here. Grant or deny access per business.</p>
         </div>
         <div className="page-head-actions">
           <button className="btn btn-ghost" onClick={load} disabled={loading}>
@@ -83,11 +131,47 @@ export function AdminPanel({ onToast }: { onToast: (m: string) => void }) {
 
       {error && <div className="alert alert-error">{error}</div>}
 
+      <div className="admin-stats-grid">
+        <div className="stat-card glass">
+          <span className="stat-label">Total businesses</span>
+          <strong className="stat-value">{stats.total}</strong>
+        </div>
+        <div className="stat-card glass">
+          <span className="stat-label">Paid / active</span>
+          <strong className="stat-value">{stats.paid}</strong>
+        </div>
+        <div className="stat-card glass">
+          <span className="stat-label">Locked / pending</span>
+          <strong className="stat-value">{stats.locked}</strong>
+        </div>
+        <div className="stat-card glass">
+          <span className="stat-label">Unique owners</span>
+          <strong className="stat-value">{stats.owners}</strong>
+        </div>
+      </div>
+
+      <div className="admin-toolbar">
+        <div className="admin-search">
+          <Search size={15} />
+          <input
+            type="text"
+            placeholder="Search by business, owner, email, or sector…"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+          />
+        </div>
+        <div className="admin-filters">
+          <button className={`btn btn-sm ${filter === "all" ? "btn-primary" : "btn-ghost"}`} onClick={() => setFilter("all")}>All</button>
+          <button className={`btn btn-sm ${filter === "paid" ? "btn-primary" : "btn-ghost"}`} onClick={() => setFilter("paid")}>Paid</button>
+          <button className={`btn btn-sm ${filter === "locked" ? "btn-primary" : "btn-ghost"}`} onClick={() => setFilter("locked")}>Locked</button>
+        </div>
+      </div>
+
       <div className="table-card glass">
         <div className="card-head">
           <div>
             <span className="section-kicker"><Users size={13} /> Clients</span>
-            <h3>{clients.length} business{clients.length === 1 ? "" : "es"} across all owners</h3>
+            <h3>{filtered.length} business{filtered.length === 1 ? "" : "es"}</h3>
           </div>
         </div>
         <div className="table-scroll">
@@ -99,11 +183,12 @@ export function AdminPanel({ onToast }: { onToast: (m: string) => void }) {
                 <th>Sector</th>
                 <th>Access</th>
                 <th>Expires</th>
-                <th>Action</th>
+                <th>Signed up</th>
+                <th>Actions</th>
               </tr>
             </thead>
             <tbody>
-              {clients.map((c) => (
+              {filtered.map((c) => (
                 <tr key={c.id}>
                   <td>
                     <strong>{c.name}</strong>
@@ -118,16 +203,26 @@ export function AdminPanel({ onToast }: { onToast: (m: string) => void }) {
                     <span className={`pill ${c.paid ? "good" : "warning"}`}>{c.planName}</span>
                   </td>
                   <td>{c.expiresAt ? new Date(c.expiresAt).toLocaleDateString() : "—"}</td>
-                  <td>
+                  <td>{new Date(c.createdAt).toLocaleDateString()}</td>
+                  <td className="admin-actions-cell">
                     <button className="btn btn-primary btn-sm" onClick={() => openGrant(c)}>
-                      <KeyRound size={14} /> Grant membership
+                      <KeyRound size={14} /> Grant
                     </button>
+                    {c.paid && (
+                      <button
+                        className="btn btn-ghost btn-sm admin-revoke-btn"
+                        onClick={() => handleRevoke(c)}
+                        disabled={revoking === c.id}
+                      >
+                        {revoking === c.id ? <Spinner label="…" /> : <><XCircle size={14} /> Revoke</>}
+                      </button>
+                    )}
                   </td>
                 </tr>
               ))}
-              {clients.length === 0 && (
+              {filtered.length === 0 && (
                 <tr>
-                  <td colSpan={6} style={{ textAlign: "center", padding: 24 }}>No clients yet.</td>
+                  <td colSpan={7} style={{ textAlign: "center", padding: 24 }}>No clients match.</td>
                 </tr>
               )}
             </tbody>

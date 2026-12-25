@@ -12,6 +12,7 @@ import {
   Sparkles,
 } from "lucide-react";
 import { PLANS, type BusinessAccess, type LockedBusinessDetail, type MetaResponse, type User } from "../shared/types";
+import { computeMetrics, formatMoney, formatPct } from "../shared/calc";
 import { api } from "./api";
 import { Scene3D } from "./Scene3D";
 import { Logo, Spinner } from "./ui";
@@ -65,6 +66,8 @@ export function Paywall({
   const access: BusinessAccess = detail.access;
   const brief = detail.input;
   const productCount = brief.products.filter((p) => p.name).length;
+  const glimpseMetrics = computeMetrics(brief);
+  const glimpseCurrency = glimpseMetrics.currency;
 
   return (
     <div className="paywall-page">
@@ -96,6 +99,40 @@ export function Paywall({
               </span>
             </div>
             <span className="pill pill-locked">Locked</span>
+          </div>
+        </motion.div>
+
+        <motion.div className="paywall-glimpse glass" initial={{ opacity: 0, y: 18 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.5, delay: 0.15 }}>
+          <div className="paywall-glimpse-head">
+            <span className="section-kicker"><Sparkles size={13} /> A glimpse of your review</span>
+            <span className="pill pill-locked">Preview only</span>
+          </div>
+          <p className="paywall-glimpse-note">Here is a small taste of what the full report contains. Unlock to see every number, verdict, and action.</p>
+          <div className="paywall-glimpse-grid">
+            <div className="glimpse-card">
+              <span className="glimpse-label">Health score</span>
+              <strong className="glimpse-value glimpse-blur">{glimpseMetrics.healthScore}/100</strong>
+              <span className="glimpse-sub">{glimpseMetrics.healthLabel}</span>
+            </div>
+            <div className="glimpse-card">
+              <span className="glimpse-label">Revenue</span>
+              <strong className="glimpse-value glimpse-blur">{formatMoney(glimpseMetrics.totalRevenue, glimpseCurrency)}</strong>
+              <span className="glimpse-sub">Monthly</span>
+            </div>
+            <div className="glimpse-card">
+              <span className="glimpse-label">Gross margin</span>
+              <strong className="glimpse-value glimpse-blur">{formatPct(glimpseMetrics.grossMarginPct)}</strong>
+              <span className="glimpse-sub">Of revenue</span>
+            </div>
+            <div className="glimpse-card">
+              <span className="glimpse-label">Net profit</span>
+              <strong className="glimpse-value glimpse-blur">{formatMoney(glimpseMetrics.netProfit, glimpseCurrency)}</strong>
+              <span className="glimpse-sub">After all costs</span>
+            </div>
+          </div>
+          <div className="glimpse-finding">
+            <span className="glimpse-finding-label">Full report includes</span>
+            <p className="glimpse-finding-text">Product verdicts, marketing plan, Boardroom Mode, X-Ray Signals, corrected KPIs, and a 14-day action plan — all locked.</p>
           </div>
         </motion.div>
 

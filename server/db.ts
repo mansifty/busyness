@@ -350,6 +350,16 @@ export function adminGrantMembership(businessId: string, plan: string, durationD
   return result.changes > 0;
 }
 
+export function adminRevokeAccess(businessId: string): boolean {
+  const now = new Date().toISOString();
+  const result = db
+    .query(
+      `UPDATE businesses SET access_tier = 'locked', paid_at = NULL, access_expires_at = NULL, auto_renew = 0, updated_at = ? WHERE id = ?`,
+    )
+    .run(now, businessId);
+  return result.changes > 0;
+}
+
 
 export function getBusinessRow(userId: string, businessId: string): BusinessRow | null {
   return (

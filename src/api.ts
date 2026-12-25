@@ -65,6 +65,12 @@ export const api = {
       "POST",
       { businessId, plan, durationDays },
     ),
+  adminRevokeAccess: (businessId: string) =>
+    request<{ ok: boolean; businessId: string; access: BusinessAccess }>(
+      "/api/admin/revoke-access",
+      "POST",
+      { businessId },
+    ),
 
   businesses: () => request<{ businesses: BusinessSummary[] }>("/api/businesses"),
   business: (id: string) => request<BusinessDetailResponse>(`/api/businesses/${id}`),

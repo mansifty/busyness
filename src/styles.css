@@ -1020,3 +1020,30 @@ h1,h2,.hero h1,.paywall-hero h1,.price-value,.br-cover h2,.section-head h2{font-
 
 .dq-list { margin: 6px 0 0 16px; padding: 0; font-size: 12px; line-height: 1.4; }
 .dq-list li { margin: 2px 0; }
+
+/* Admin panel stats and toolbar */
+.admin-stats-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:12px;margin-bottom:16px}
+.stat-card{padding:16px 18px;border-radius:14px}
+.stat-label{display:block;font-size:12px;color:var(--muted,#9a9088);margin-bottom:4px}
+.stat-value{font-size:28px;font-weight:700;color:var(--neon,#ff9f1a)}
+.admin-toolbar{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-bottom:16px}
+.admin-search{display:flex;align-items:center;gap:8px;flex:1;min-width:220px;padding:8px 12px;border-radius:10px;border:1px solid rgba(255,159,26,.2);background:rgba(255,255,255,.03)}
+.admin-search input{flex:1;border:none;background:transparent;color:inherit;font-size:14px;outline:none}
+.admin-filters{display:flex;gap:6px}
+.admin-actions-cell{display:flex;gap:6px;flex-wrap:wrap}
+.admin-revoke-btn{color:#ff6b6b;border-color:rgba(255,107,107,.3)}
+
+/* Paywall glimpse */
+.paywall-glimpse{padding:24px;margin:24px 0;border-radius:18px}
+.paywall-glimpse-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px}
+.paywall-glimpse-note{font-size:13px;color:var(--muted,#9a9088);margin-bottom:16px}
+.paywall-glimpse-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:12px;margin-bottom:16px}
+.glimpse-card{padding:14px 16px;border-radius:12px;background:rgba(255,255,255,.03);border:1px solid rgba(255,159,26,.15)}
+.glimpse-label{display:block;font-size:11px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted,#9a9088);margin-bottom:4px}
+.glimpse-value{display:block;font-size:22px;font-weight:700;color:var(--neon,#ff9f1a)}
+.glimpse-sub{display:block;font-size:11px;color:var(--muted,#9a9088);margin-top:2px}
+.glimpse-blur{filter:blur(4px);user-select:none;pointer-events:none}
+.glimpse-finding{padding:12px 14px;border-radius:10px;background:rgba(255,159,26,.06);border:1px solid rgba(255,159,26,.2)}
+.glimpse-finding-label{display:block;font-size:11px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted,#9a9088);margin-bottom:4px}
+.glimpse-finding-text{font-size:13px;margin:0}
+.pill-locked{background:rgba(255,159,26,.15);color:#ff9f1a;border:1px solid rgba(255,159,26,.3)}

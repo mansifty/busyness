@@ -29,6 +29,7 @@ import {
   listAllUsers,
   getBusinessRowById,
   adminGrantMembership,
+  adminRevokeAccess,
   verifyPassword,
   createAccessOtp,
   findValidAccessOtp,
@@ -1489,6 +1490,27 @@ async function handleRequest(req: Request): Promise<Response> {
     });
     const access = accessFromRow(updated);
     return json({ ok: true, businessId, plan, durationDays, access });
+  }
+
+  if (path === "/api/admin/revoke-access" && req.method === "POST") {
+    const user = currentUser(req);
+    if (!user || !isAdminUser(user)) return fail("Not allowed.", 403);
+    requireRate(`admin-revoke-access:${user.id}`, 30, 10 * 60_000, "Too many revoke attempts.");
+    const body = await readJson(req);
+    const businessId = typeof body.businessId === "string" ? body.businessId : "";
+    if (!/^[a-f0-9-]{36}$/.test(businessId)) return fail("Enter a valid business id.", 400);
+    const row = getBusinessRowById(businessId);
+    if (!row) return fail("Business not found.", 404);
+    const ok = adminRevokeAccess(businessId);
+    if (!ok) return fail("Could not revoke access.", 500);
+    logAudit("admin.access_revoked", {
+      actor: user.email,
+      businessId,
+      detail: { ownerEmail: findUserById(row.user_id)?.email },
+    });
+    const updated = getBusinessRowById(businessId) as BusinessRow;
+    const access = accessFromRow(updated);
+    return json({ ok: true, businessId, access });
   }
 
   if (path === "/api/admin/me" && req.method === "GET") {
