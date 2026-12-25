@@ -577,6 +577,17 @@ export function ReportTab({
                   ))}
                 </div>
               )}
+              {mr.webSearchResults && mr.webSearchResults.length > 0 && (
+                <div className="datapoint-list" style={{ marginTop: 10 }}>
+                  <div><span>Live web search</span><strong>{mr.webSearchSource === "fallback" ? "Fetched from industry data pages" : `Searched via ${mr.webSearchSource}`}</strong></div>
+                  {mr.webSearchResults.slice(0, 4).map((r, i) => (
+                    <div key={i}>
+                      <span>{r.title.slice(0, 60)}</span>
+                      <strong>{r.snippet.slice(0, 150)}</strong>
+                    </div>
+                  ))}
+                </div>
+              )}
               <p className="tiny-note">Sources: {mr.sources.map((s) => s.name).join("; ")}.</p>
               {mr.limitations.slice(0, 2).map((lim) => (
                 <p className="tiny-note" key={lim}>{lim}</p>

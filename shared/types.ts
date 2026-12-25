@@ -335,6 +335,13 @@ export interface CompetitorCheck {
   summary: string;
 }
 
+export interface WebSearchSnippet {
+  title: string;
+  url: string;
+  snippet: string;
+  source: string;
+}
+
 export interface MarketResearch {
   sector: string;
   country: string;
@@ -351,6 +358,9 @@ export interface MarketResearch {
   positioning: string;
   limitations: string[];
   researchedAt: string;
+  webSearchResults?: WebSearchSnippet[];
+  webSearchQuery?: string;
+  webSearchSource?: string;
 }
 
 export interface SupportItem {

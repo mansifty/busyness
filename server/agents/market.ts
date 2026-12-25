@@ -17,8 +17,8 @@ import { buildMarketResearch } from "../market";
  * This agent wraps it and adds agent-specific orchestration.
  */
 
-export function runMarketAgent(input: BusinessInput, metrics?: any, competitorChecks: any[] = []): MarketResearch {
-  return buildMarketResearch(input, metrics || ({} as any), competitorChecks);
+export function runMarketAgent(input: BusinessInput, metrics?: any, competitorChecks: any[] = [], webSearchResults?: any[], webSearchQuery?: string, webSearchSource?: string): MarketResearch {
+  return buildMarketResearch(input, metrics || ({} as any), competitorChecks, webSearchResults, webSearchQuery, webSearchSource);
 }
 
 export function buildMarketProof(marketResearch: MarketResearch): string {

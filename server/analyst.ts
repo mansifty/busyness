@@ -19,6 +19,7 @@ import type {
 import { computeMetrics, dataQualityWarnings, formatMoney, formatMultiple, formatPct } from "../shared/calc";
 import { PLAYBOOKS } from "./playbooks";
 import { enrichReport, routeQuestion } from "./agents/orchestrator";
+import { searchIndustryData } from "./web-search";
 
 // Re-export agent modules for backward compatibility.
 export { buildStakeholderAlignment, splitItems } from "./agents/discovery";
@@ -358,13 +359,16 @@ export function buildRulesReport(
   metrics: Metrics,
   snapshot: WebsiteSnapshot | null,
   competitorChecks: CompetitorCheck[] = [],
+  webSearchResults?: { title: string; url: string; snippet: string; source: string }[],
+  webSearchQuery?: string,
+  webSearchSource?: string,
 ): AnalysisReport {
   const m = metrics;
   const c = input.currency;
   const money = (n: number) => formatMoney(n, c);
   const plain = (n: number) => formatMoney(n, c);
   const playbook = PLAYBOOKS[input.sector] ?? PLAYBOOKS.Other;
-  const marketResearch = buildMarketResearch(input, m, competitorChecks);
+  const marketResearch = buildMarketResearch(input, m, competitorChecks, webSearchResults, webSearchQuery, webSearchSource);
   const stakeholderAlignment = buildStakeholderAlignment(input, m, marketResearch);
 
   const active = m.products.filter((p) => !(p.unitsSold === 0 && p.revenue === 0));
@@ -1103,7 +1107,24 @@ export async function analyzeBusiness(
   options: { skipAi?: boolean; competitorChecks?: CompetitorCheck[] } = {},
 ): Promise<AnalysisReport> {
   const metrics = computeMetrics(input);
-  const rules = buildRulesReport(input, metrics, snapshot, options.competitorChecks ?? []);
+  // Run real-time web search for current industry data (non-blocking).
+  let webSearchResults: { title: string; url: string; snippet: string; source: string }[] = [];
+  let webSearchQuery = "";
+  let webSearchSource = "";
+  try {
+    const searchResult = await searchIndustryData(input.sector, input.country);
+    webSearchResults = searchResult.results.map((r) => ({
+      title: r.title,
+      url: r.url,
+      snippet: r.snippet,
+      source: r.source,
+    }));
+    webSearchQuery = searchResult.query;
+    webSearchSource = searchResult.source;
+  } catch {
+    // Web search failed; continue with static benchmarks only.
+  }
+  const rules = buildRulesReport(input, metrics, snapshot, options.competitorChecks ?? [], webSearchResults, webSearchQuery, webSearchSource);
   const enriched = enrichReport(rules, input);
   const cfg = getAiConfig();
   if (!cfg || options.skipAi) return enriched;

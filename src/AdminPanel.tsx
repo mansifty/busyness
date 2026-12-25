@@ -167,6 +167,55 @@ export function AdminPanel({ onToast }: { onToast: (m: string) => void }) {
         </div>
       </div>
 
+      {/* Admin-only insights (not shown to clients) */}
+      <div className="admin-insights glass" style={{ marginBottom: 24, padding: 20 }}>
+        <div className="card-head" style={{ marginBottom: 12 }}>
+          <div>
+            <span className="section-kicker"><Crown size={13} /> Admin-only insights</span>
+            <h3>What you see that clients do not</h3>
+            <p>Diagnosed issues, growth signals, and next steps for Busyness itself.</p>
+          </div>
+        </div>
+        <div className="admin-insights-grid">
+          <div className="insight-card">
+            <strong>Paying ratio</strong>
+            <span>{stats.total > 0 ? Math.round((stats.paid / stats.total) * 100) : 0}% of clients have paid access</span>
+          </div>
+          <div className="insight-card">
+            <strong>Revenue potential</strong>
+            <span>{stats.locked} locked businesses × $497 = ${stats.locked * 497} if all convert to Growth Diagnostic</span>
+          </div>
+          <div className="insight-card">
+            <strong>Retention risk</strong>
+            <span>{stats.expired} expired + {stats.expiringSoon} expiring soon = {stats.expired + stats.expiringSoon} at risk of churn</span>
+          </div>
+          <div className="insight-card">
+            <strong>Top sector</strong>
+            <span>{Object.entries(clients.reduce((acc: Record<string, number>, c) => { acc[c.sector || "Other"] = (acc[c.sector || "Other"] || 0) + 1; return acc; }, {})).sort((a, b) => b[1] - a[1])[0]?.[0] || "N/A"} ({Object.entries(clients.reduce((acc: Record<string, number>, c) => { acc[c.sector || "Other"] = (acc[c.sector || "Other"] || 0) + 1; return acc; }, {})).sort((a, b) => b[1] - a[1])[0]?.[1] || 0} clients)</span>
+          </div>
+        </div>
+        <div className="insight-list" style={{ marginTop: 16 }}>
+          <h4>Next steps for Busyness to grow</h4>
+          <ul>
+            <li>Convert {stats.locked} locked businesses to paid — offer a free 15-min call to show them what the analysis reveals.</li>
+            <li>Renew {stats.expiringSoon} expiring memberships before they lapse — send a reminder 3 days before expiry.</li>
+            <li>Add real-time web search API key (Brave or Serper) to make market research 10x more powerful.</li>
+            <li>Upgrade AI models as new ones release — keep the platform ahead of competitors.</li>
+            <li>Build a referral program: give existing clients a discount for bringing new businesses.</li>
+          </ul>
+        </div>
+        <div className="insight-list" style={{ marginTop: 16 }}>
+          <h4>AI technology upgrades to stay current</h4>
+          <ul>
+            <li>Multi-agent orchestration is now live — 6 specialized agents (discovery, financial, market, strategy, validation, orchestrator).</li>
+            <li>Web search integration added — searches for current industry data when API keys are configured.</li>
+            <li>Next: add streaming AI responses for faster chat experience.</li>
+            <li>Next: add voice-based stakeholder interviews using speech-to-text.</li>
+            <li>Next: add automated weekly profit reports emailed to clients.</li>
+          </ul>
+        </div>
+      </div>
+
       {/* Approval queue */}
       {needsApproval.length > 0 && (
         <div className="admin-approval-queue glass" style={{ marginBottom: 24, padding: 20 }}>

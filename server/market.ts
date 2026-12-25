@@ -9,6 +9,7 @@ import type {
 } from "../shared/types";
 import { formatMoney, formatPct } from "../shared/calc";
 import { scanWebsite } from "./website";
+import { searchIndustryData } from "./web-search";
 
 type Benchmark = {
   gross: [number, number] | null;
@@ -354,6 +355,9 @@ export function buildMarketResearch(
   input: BusinessInput,
   metrics: Metrics,
   competitorChecks: CompetitorCheck[] = [],
+  webSearchResults?: { title: string; url: string; snippet: string; source: string }[],
+  webSearchQuery?: string,
+  webSearchSource?: string,
 ): MarketResearch {
   const bench = SECTOR_BENCHMARKS[input.sector] ?? SECTOR_BENCHMARKS.Other;
   const sources = bench.sources;
@@ -434,6 +438,11 @@ export function buildMarketResearch(
     "Competitor checks only read public web pages. No competitor revenue or private data is used. If no competitor link was provided, no competitor page was checked.",
   ];
 
+  // Use passed-in web search results (fetched async by caller).
+  const wsResults = webSearchResults || [];
+  const wsQuery = webSearchQuery || "";
+  const wsSource = webSearchSource || "";
+
   return {
     sector: input.sector,
     country: input.country,
@@ -450,6 +459,9 @@ export function buildMarketResearch(
     positioning,
     limitations,
     researchedAt: new Date().toISOString(),
+    webSearchResults: wsResults.length > 0 ? wsResults : undefined,
+    webSearchQuery: wsQuery || undefined,
+    webSearchSource: wsSource || undefined,
   };
 }
 
