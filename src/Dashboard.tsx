@@ -96,7 +96,7 @@ export function Dashboard({
   onDeleteAccount: (password: string) => Promise<void>;
   adminEmail?: string | null;
 }) {
-  const [tab, setTab] = useState<Tab>("overview");
+  const [tab, setTab] = useState<Tab>(() => (adminEmail && user.email.toLowerCase() === adminEmail.toLowerCase()) ? "admin" : "overview");
   const [showBoardroom, setShowBoardroom] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
   const [toastMessage, setToastMessage] = useState("");
