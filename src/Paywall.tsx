@@ -12,7 +12,6 @@ import {
   Sparkles,
 } from "lucide-react";
 import { PLANS, type BusinessAccess, type LockedBusinessDetail, type MetaResponse, type User } from "../shared/types";
-import { computeMetrics, formatMoney, formatPct } from "../shared/calc";
 import { api } from "./api";
 import { Scene3D } from "./Scene3D";
 import { Logo, Spinner } from "./ui";
@@ -66,8 +65,8 @@ export function Paywall({
   const access: BusinessAccess = detail.access;
   const brief = detail.input;
   const productCount = brief.products.filter((p) => p.name).length;
-  const glimpseMetrics = computeMetrics(brief);
-  const glimpseCurrency = glimpseMetrics.currency;
+  // Glimpse shows labels only. Real metric values are never placed in the DOM.
+  const glimpseCurrency = brief.currency;
 
   return (
     <div className="paywall-page">
@@ -111,22 +110,22 @@ export function Paywall({
           <div className="paywall-glimpse-grid">
             <div className="glimpse-card">
               <span className="glimpse-label">Health score</span>
-              <strong className="glimpse-value glimpse-blur">{glimpseMetrics.healthScore}/100</strong>
-              <span className="glimpse-sub">{glimpseMetrics.healthLabel}</span>
+              <strong className="glimpse-value glimpse-masked">•••/100</strong>
+              <span className="glimpse-sub">Unlocked after payment</span>
             </div>
             <div className="glimpse-card">
               <span className="glimpse-label">Revenue</span>
-              <strong className="glimpse-value glimpse-blur">{formatMoney(glimpseMetrics.totalRevenue, glimpseCurrency)}</strong>
-              <span className="glimpse-sub">Monthly</span>
+              <strong className="glimpse-value glimpse-masked">••••••</strong>
+              <span className="glimpse-sub">Monthly total</span>
             </div>
             <div className="glimpse-card">
               <span className="glimpse-label">Gross margin</span>
-              <strong className="glimpse-value glimpse-blur">{formatPct(glimpseMetrics.grossMarginPct)}</strong>
+              <strong className="glimpse-value glimpse-masked">•••%</strong>
               <span className="glimpse-sub">Of revenue</span>
             </div>
             <div className="glimpse-card">
               <span className="glimpse-label">Net profit</span>
-              <strong className="glimpse-value glimpse-blur">{formatMoney(glimpseMetrics.netProfit, glimpseCurrency)}</strong>
+              <strong className="glimpse-value glimpse-masked">••••••</strong>
               <span className="glimpse-sub">After all costs</span>
             </div>
           </div>
