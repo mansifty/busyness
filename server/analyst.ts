@@ -24,6 +24,7 @@ import { buildDeepSignals as agentBuildDeepSignals, buildFinancialFindings as ag
 import { runMarketAgent as agentRunMarketAgent, buildMarketProof as agentBuildMarketProof } from "./agents/market";
 import { buildActionPlan as agentBuildActionPlan, buildExecutiveBrief as agentBuildExecutiveBrief, buildMarketingPlan as agentBuildMarketingPlan } from "./agents/strategy";
 import { buildDataQualityWarnings as agentBuildDataQualityWarnings, validateFindings as agentValidateFindings, buildValidationSummary as agentBuildValidationSummary } from "./agents/validation";
+import { buildContextInsights as agentBuildContextInsights } from "./agents/context";
 import { searchIndustryData } from "./web-search";
 
 // Re-export agent modules for backward compatibility.
@@ -200,7 +201,7 @@ export function buildRulesReport(
     healthLabel: m.healthLabel,
     executiveSummary,
     criticalFindings: findings.slice(0, 7),
-    deepSignals: agentBuildDeepSignals(input, m),
+    deepSignals: [...agentBuildDeepSignals(input, m), ...agentBuildContextInsights(input, m)],
     productVerdicts,
     kpiCorrections,
     marketingPlan,
