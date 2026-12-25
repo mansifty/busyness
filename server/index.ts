@@ -25,6 +25,10 @@ import {
   getUserBySessionToken,
   hashPassword,
   listBusinessRows,
+  listAllBusinessRows,
+  listAllUsers,
+  getBusinessRowById,
+  adminGrantMembership,
   verifyPassword,
   createAccessOtp,
   findValidAccessOtp,
@@ -202,6 +206,11 @@ function requireRate(key: string, limit: number, windowMs: number, message: stri
 
 function advisorName(user: SessionUser): string {
   return user.name || "Your growth partner";
+}
+
+const ADMIN_EMAIL = "iftymahirahmed@gmail.com";
+function isAdminUser(user: SessionUser | null): boolean {
+  return !!user && user.email.toLowerCase() === ADMIN_EMAIL;
 }
 
 function appOrigin(url: URL): string {
@@ -1425,6 +1434,66 @@ async function handleRequest(req: Request): Promise<Response> {
       };
     });
     return json({ entries });
+  }
+
+  // Mahir-only admin panel: full client list + membership grant.
+  if (path === "/api/admin/clients" && req.method === "GET") {
+    const user = currentUser(req);
+    if (!user || !isAdminUser(user)) return fail("Not allowed.", 403);
+    const rows = listAllBusinessRows();
+    const clients = rows.map((row) => {
+      const owner = findUserById(row.user_id);
+      const access = accessFromRow(row);
+      return {
+        id: row.id,
+        name: row.name,
+        sector: row.sector,
+        country: row.country,
+        currency: row.currency,
+        ownerName: owner?.name || "",
+        ownerEmail: owner?.email || "",
+        ownerId: row.user_id,
+        accessTier: access.tier,
+        paid: access.paid,
+        planName: access.planName,
+        paidAt: access.paidAt,
+        expiresAt: access.expiresAt,
+        autoRenew: access.autoRenew,
+        createdAt: row.created_at,
+        updatedAt: row.updated_at,
+      };
+    });
+    return json({ clients });
+  }
+
+  if (path === "/api/admin/grant-membership" && req.method === "POST") {
+    const user = currentUser(req);
+    if (!user || !isAdminUser(user)) return fail("Not allowed.", 403);
+    requireRate(`admin-grant-membership:${user.id}`, 30, 10 * 60_000, "Too many grant attempts.");
+    const body = await readJson(req);
+    const businessId = typeof body.businessId === "string" ? body.businessId : "";
+    const plan = typeof body.plan === "string" ? body.plan : "diagnostic";
+    const durationDays = typeof body.durationDays === "number" ? body.durationDays : plan === "retainer" ? 30 : 7;
+    if (!/^[a-f0-9-]{36}$/.test(businessId)) return fail("Enter a valid business id.", 400);
+    if (plan !== "diagnostic" && plan !== "retainer") return fail("Choose a valid plan.", 400);
+    if (!Number.isFinite(durationDays) || durationDays < 1 || durationDays > 365) return fail("Duration must be 1 to 365 days.", 400);
+    const row = getBusinessRowById(businessId);
+    if (!row) return fail("Business not found.", 404);
+    const ok = adminGrantMembership(businessId, plan, durationDays);
+    if (!ok) return fail("Could not grant membership.", 500);
+    const updated = getBusinessRowById(businessId) as BusinessRow;
+    logAudit("admin.membership_granted", {
+      actor: user.email,
+      businessId,
+      detail: { plan, durationDays, ownerEmail: findUserById(row.user_id)?.email, expiresAt: updated.access_expires_at },
+    });
+    const access = accessFromRow(updated);
+    return json({ ok: true, businessId, plan, durationDays, access });
+  }
+
+  if (path === "/api/admin/me" && req.method === "GET") {
+    const user = currentUser(req);
+    return json({ isAdmin: isAdminUser(user) });
   }
 
   if (path.startsWith("/api/auth/")) {

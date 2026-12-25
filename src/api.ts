@@ -1,5 +1,6 @@
 import type {
   AnalysisReport,
+  AdminClient,
   AuthResponse,
   BusinessAccess,
   BusinessDetail,
@@ -56,6 +57,14 @@ export const api = {
   resetPassword: (email: string, code: string, password: string) =>
     request<{ ok: boolean }>("/api/auth/reset-password", "POST", { email, code, password }),
   deleteAccount: (password: string) => request<{ ok: boolean }>("/api/account/delete", "POST", { password }),
+  adminMe: () => request<{ isAdmin: boolean }>("/api/admin/me"),
+  adminClients: () => request<{ clients: AdminClient[] }>("/api/admin/clients"),
+  adminGrantMembership: (businessId: string, plan: "diagnostic" | "retainer", durationDays: number) =>
+    request<{ ok: boolean; businessId: string; plan: string; durationDays: number; access: BusinessAccess }>(
+      "/api/admin/grant-membership",
+      "POST",
+      { businessId, plan, durationDays },
+    ),
 
   businesses: () => request<{ businesses: BusinessSummary[] }>("/api/businesses"),
   business: (id: string) => request<BusinessDetailResponse>(`/api/businesses/${id}`),

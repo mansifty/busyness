@@ -322,6 +322,35 @@ export function listBusinessRows(userId: string): BusinessRow[] {
     .all(userId) as BusinessRow[];
 }
 
+export function listAllBusinessRows(): BusinessRow[] {
+  return db
+    .query("SELECT * FROM businesses ORDER BY updated_at DESC")
+    .all() as BusinessRow[];
+}
+
+export function listAllUsers(): UserRow[] {
+  return db.query("SELECT * FROM users ORDER BY created_at DESC").all() as UserRow[];
+}
+
+export function getBusinessRowById(businessId: string): BusinessRow | null {
+  return (db.query("SELECT * FROM businesses WHERE id = ?").get(businessId) as BusinessRow | null) ?? null;
+}
+
+export function adminGrantMembership(businessId: string, plan: string, durationDays: number): boolean {
+  const nowMs = Date.now();
+  const now = new Date(nowMs).toISOString();
+  const tier = plan === "retainer" ? "retainer" : "diagnostic";
+  const days = Number.isFinite(durationDays) && durationDays > 0 ? Math.floor(durationDays) : tier === "retainer" ? 30 : 7;
+  const expires = new Date(nowMs + days * 24 * 60 * 60 * 1000).toISOString();
+  const result = db
+    .query(
+      `UPDATE businesses SET access_tier = ?, paid_at = COALESCE(paid_at, ?), plan = ?, access_expires_at = ?, payment_ref = COALESCE(payment_ref, ?), renewed_at = ?, updated_at = ? WHERE id = ?`,
+    )
+    .run(tier, now, tier, expires, `admin-membership-${Date.now()}`, now, now, businessId);
+  return result.changes > 0;
+}
+
+
 export function getBusinessRow(userId: string, businessId: string): BusinessRow | null {
   return (
     (db

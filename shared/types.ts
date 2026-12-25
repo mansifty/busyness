@@ -523,6 +523,25 @@ export interface User {
   email: string;
 }
 
+export interface AdminClient {
+  id: string;
+  name: string;
+  sector: string;
+  country: string;
+  currency: string;
+  ownerName: string;
+  ownerEmail: string;
+  ownerId: string;
+  accessTier: AccessTier;
+  paid: boolean;
+  planName: string;
+  paidAt: string | null;
+  expiresAt: string | null;
+  autoRenew: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
 export interface AuthResponse {
   user: User;
 }

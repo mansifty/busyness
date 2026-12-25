@@ -32,6 +32,7 @@ import type {
   User,
 } from "../shared/types";
 import { api } from "./api";
+import { AdminPanel } from "./AdminPanel";
 import { Boardroom } from "./Boardroom";
 import { OutreachDesk } from "./OutreachDesk";
 import { Logo, Spinner } from "./ui";
@@ -44,7 +45,7 @@ import {
   ReportTab,
 } from "./Tabs";
 
-type Tab = "overview" | "report" | "marketing" | "lab" | "projects" | "outreach" | "data";
+type Tab = "overview" | "report" | "marketing" | "lab" | "projects" | "outreach" | "data" | "admin";
 
 const NAV: { id: Tab; label: string; icon: typeof LayoutDashboard; group: "work" | "win" }[] = [
   { id: "overview", label: "Overview", icon: LayoutDashboard, group: "work" },
@@ -109,6 +110,7 @@ export function Dashboard({
   const [chatError, setChatError] = useState("");
   const chatEndRef = useRef<HTMLDivElement>(null);
   const businessId = detail.business.id;
+  const isAdmin = user.email.toLowerCase() === "iftymahirahmed@gmail.com";
 
   function toast(message: string) {
     setToastMessage(message);
@@ -314,6 +316,16 @@ export function Dashboard({
             <em className="nav-new">LIVE</em>
           </button>
           {winNav.map((item) => <NavButton key={item.id} item={item} />)}
+          {isAdmin && (
+            <>
+              <span className="side-label">Admin</span>
+              <button className={`side-link ${tab === "admin" ? "active" : ""}`} onClick={() => setTab("admin")} type="button">
+                <ShieldCheck size={17} />
+                <span>Admin panel</span>
+                <em className="nav-new">ADMIN</em>
+              </button>
+            </>
+          )}
         </nav>
         <div className="sidebar-bottom">
           <div className="sidebar-secure"><ShieldCheck size={14} /> AES-256 encrypted · owner-scoped</div>
@@ -362,6 +374,11 @@ export function Dashboard({
               <n.icon size={15} /> {n.label}
             </button>
           ))}
+          {isAdmin && (
+            <button className={tab === "admin" ? "active" : ""} onClick={() => setTab("admin")}>
+              <ShieldCheck size={15} /> Admin
+            </button>
+          )}
           <button onClick={openBoardroom}><Presentation size={15} /> Boardroom</button>
         </div>
 
@@ -389,6 +406,7 @@ export function Dashboard({
               {tab === "lab" && <LabTab detail={detail} />}
               {tab === "projects" && <ProjectsTab onToast={toast} />}
               {tab === "outreach" && <OutreachDesk meta={meta} onToast={toast} />}
+              {tab === "admin" && isAdmin && <AdminPanel onToast={toast} />}
               {tab === "data" && (
                 <DataRoomTab
                   detail={detail}
