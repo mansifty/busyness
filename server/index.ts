@@ -67,7 +67,7 @@ import { getAiMeta } from "./ai";
 import { analyzeBusiness, askAnalyst, buildRulesReport } from "./analyst";
 import { computeAdminInsights } from "./admin-insights";
 import { routeQuestion } from "./agents/orchestrator";
-import { getEmailMeta, sendAccessOtpEmail, sendPasswordResetEmail, sendReportEmail } from "./email";
+import { getEmailMeta, sendAccessOtpEmail, sendPasswordResetEmail, sendReportEmail, buildMembershipExpiryEmail, sendEmail } from "./email";
 import { getOutboundMeta, generateCallBrief, placeOutboundCall, syncOutboundCall, type ProspectSeed } from "./outreach";
 import { startAutomations } from "./automations";
 import { buildPowerBiPack } from "./export";
@@ -1497,6 +1497,35 @@ async function handleRequest(req: Request): Promise<Response> {
     });
     const insights = computeAdminInsights(clients);
     return json({ insights });
+  }
+
+  if (path === "/api/admin/send-expiry-alerts" && req.method === "POST") {
+    const user = currentUser(req);
+    if (!user || !isAdminUser(user)) return fail("Not allowed.", 403);
+    const rows = listAllBusinessRows();
+    const results: { business: string; email: string; status: string }[] = [];
+    for (const row of rows) {
+      const owner = findUserById(row.user_id);
+      const access = accessFromRow(row);
+      if (!access.paid || !access.expiresAt || !owner?.email) continue;
+      const daysLeft = Math.ceil((new Date(access.expiresAt).getTime() - Date.now()) / (24 * 60 * 60 * 1000));
+      if (daysLeft > 7 || daysLeft < -1) continue;
+      const mail = buildMembershipExpiryEmail({
+        businessName: row.name,
+        ownerName: owner.name,
+        planName: access.planName,
+        expiresAt: access.expiresAt,
+        daysLeft,
+      });
+      const result = await sendEmail({
+        to: owner.email,
+        subject: mail.subject,
+        html: mail.html,
+        text: mail.text,
+      });
+      results.push({ business: row.name, email: owner.email, status: result.status });
+    }
+    return json({ results, sent: results.length });
   }
 
   if (path === "/api/admin/grant-membership" && req.method === "POST") {

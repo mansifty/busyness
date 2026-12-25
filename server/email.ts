@@ -336,6 +336,109 @@ export async function sendEmail(params: {
   }
 }
 
+export function buildMembershipExpiryEmail(opts: {
+  businessName: string;
+  ownerName: string;
+  planName: string;
+  expiresAt: string;
+  daysLeft: number;
+}): { subject: string; html: string; text: string } {
+  const subject = `Your Busyness ${opts.planName} membership ${opts.daysLeft <= 0 ? "has expired" : `expires in ${opts.daysLeft} day${opts.daysLeft === 1 ? "" : "s"}`}`;
+  const heading = opts.daysLeft <= 0 ? "Membership expired" : "Membership expiring soon";
+  const urgency = opts.daysLeft <= 0
+    ? "Your access to the full report has ended. Renew to continue using all features."
+    : `Your ${opts.planName} membership expires on ${new Date(opts.expiresAt).toLocaleDateString()}. Renew now to keep uninterrupted access.`;
+  const html = `<!doctype html>
+<html>
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${escapeHtml(subject)}</title></head>
+<body style="margin:0;padding:24px 12px;background:#050200;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Arial,sans-serif;color:#fff3e6;">
+  <table role="presentation" width="100%" cellspacing="0" cellpadding="0">
+    <tr><td align="center">
+      <table role="presentation" width="520" cellspacing="0" cellpadding="0" style="width:100%;max-width:520px;background:#0b0502;border:1px solid #3a2414;border-radius:18px;overflow:hidden;">
+        <tr><td style="padding:26px 28px 8px 28px;">
+          <div style="font-size:13px;letter-spacing:2px;text-transform:uppercase;color:#ff7a00;font-weight:800;">Busyness</div>
+          <h1 style="margin:12px 0 0 0;font-size:24px;line-height:1.25;color:#fff6ee;font-weight:800;">${escapeHtml(heading)}</h1>
+        </td></tr>
+        <tr><td style="padding:14px 28px 4px 28px;">
+          <p style="margin:0;font-size:15px;line-height:1.6;color:#e4d3c3;">Hi ${escapeHtml(opts.ownerName)},</p>
+          <p style="margin:12px 0 0 0;font-size:15px;line-height:1.6;color:#e4d3c3;">${escapeHtml(urgency)}</p>
+        </td></tr>
+        <tr><td style="padding:14px 28px 4px 28px;">
+          <div style="background:#150b05;border:1px solid #3a2414;border-radius:14px;padding:16px 18px;">
+            <div style="font-size:11px;letter-spacing:1.4px;text-transform:uppercase;color:#c9ad95;font-weight:700;">Business</div>
+            <div style="font-size:18px;font-weight:700;color:#fff6ee;margin-top:4px;">${escapeHtml(opts.businessName)}</div>
+            <div style="font-size:13px;color:#d8c4b2;margin-top:8px;">Plan: ${escapeHtml(opts.planName)} · Expires: ${escapeHtml(new Date(opts.expiresAt).toLocaleDateString())}</div>
+          </div>
+        </td></tr>
+        <tr><td style="padding:18px 28px 26px 28px;">
+          <p style="margin:0;font-size:13px;line-height:1.6;color:#a58a74;">Reply to this email or contact your advisor to renew. Your report data is safe and will be available once you renew.</p>
+        </td></tr>
+      </table>
+    </td></tr>
+  </table>
+</body>
+</html>`;
+  const text = [
+    `Busyness: ${heading}`,
+    "",
+    `Hi ${opts.ownerName},`,
+    "",
+    urgency,
+    "",
+    `Business: ${opts.businessName}`,
+    `Plan: ${opts.planName}`,
+    `Expires: ${new Date(opts.expiresAt).toLocaleDateString()}`,
+    "",
+    "Reply to this email or contact your advisor to renew.",
+  ].join("\n");
+  return { subject, html, text };
+}
+
+export function buildAlertEmail(opts: {
+  alertType: string;
+  businessName: string;
+  ownerName: string;
+  message: string;
+  severity: "critical" | "warning" | "info";
+}): { subject: string; html: string; text: string } {
+  const color = opts.severity === "critical" ? "#ff4500" : opts.severity === "warning" ? "#ffb347" : "#ff9f1a";
+  const subject = `Busyness alert: ${opts.alertType} — ${opts.businessName}`;
+  const html = `<!doctype html>
+<html>
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${escapeHtml(subject)}</title></head>
+<body style="margin:0;padding:24px 12px;background:#050200;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Arial,sans-serif;color:#fff3e6;">
+  <table role="presentation" width="100%" cellspacing="0" cellpadding="0">
+    <tr><td align="center">
+      <table role="presentation" width="520" cellspacing="0" cellpadding="0" style="width:100%;max-width:520px;background:#0b0502;border:1px solid #3a2414;border-radius:18px;overflow:hidden;">
+        <tr><td style="padding:26px 28px 8px 28px;">
+          <div style="font-size:13px;letter-spacing:2px;text-transform:uppercase;color:#ff7a00;font-weight:800;">Busyness Alert</div>
+          <h1 style="margin:12px 0 0 0;font-size:22px;line-height:1.25;color:${color};font-weight:800;">${escapeHtml(opts.alertType)}</h1>
+        </td></tr>
+        <tr><td style="padding:14px 28px 4px 28px;">
+          <p style="margin:0;font-size:15px;line-height:1.6;color:#e4d3c3;">Business: <strong style="color:#fff6ee;">${escapeHtml(opts.businessName)}</strong></p>
+          <p style="margin:8px 0 0 0;font-size:15px;line-height:1.6;color:#e4d3c3;">Owner: ${escapeHtml(opts.ownerName)}</p>
+        </td></tr>
+        <tr><td style="padding:14px 28px 26px 28px;">
+          <div style="background:#150b05;border:1px solid #3a2414;border-left:4px solid ${color};border-radius:14px;padding:16px 18px;">
+            <p style="margin:0;font-size:14px;line-height:1.6;color:#e4d3c3;">${escapeHtml(opts.message)}</p>
+          </div>
+        </td></tr>
+      </table>
+    </td></tr>
+  </table>
+</body>
+</html>`;
+  const text = [
+    `Busyness Alert: ${opts.alertType}`,
+    "",
+    `Business: ${opts.businessName}`,
+    `Owner: ${opts.ownerName}`,
+    "",
+    opts.message,
+  ].join("\n");
+  return { subject, html, text };
+}
+
 export async function sendReportEmail(params: {
   row: BusinessRow;
   userId: string;

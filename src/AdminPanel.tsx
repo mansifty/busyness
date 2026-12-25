@@ -8,6 +8,8 @@ import { Logo, Spinner } from "./ui";
 export function AdminPanel({ onToast }: { onToast: (m: string) => void }) {
   const [clients, setClients] = useState<AdminClient[]>([]);
   const [insights, setInsights] = useState<AdminInsights | null>(null);
+  const [alertSending, setAlertSending] = useState(false);
+  const [alertResult, setAlertResult] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [grantFor, setGrantFor] = useState<AdminClient | null>(null);
@@ -137,6 +139,25 @@ export function AdminPanel({ onToast }: { onToast: (m: string) => void }) {
         <div className="page-head-actions">
           <button className="btn btn-ghost" onClick={load} disabled={loading}>
             <RefreshCw size={15} /> Refresh
+          </button>
+          <button
+            className="btn btn-secondary"
+            disabled={alertSending}
+            onClick={async () => {
+              setAlertSending(true);
+              setAlertResult(null);
+              try {
+                const res = await api.adminSendExpiryAlerts();
+                setAlertResult(`Sent ${res.sent} expiry alert(s).`);
+                onToast(`Sent ${res.sent} expiry alert(s).`);
+              } catch (err) {
+                onToast(err instanceof Error ? err.message : "Could not send alerts.");
+              } finally {
+                setAlertSending(false);
+              }
+            }}
+          >
+            {alertSending ? <Spinner label="Sending" /> : null} Send expiry alerts
           </button>
         </div>
       </div>

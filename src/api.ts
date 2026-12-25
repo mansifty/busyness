@@ -61,6 +61,7 @@ export const api = {
   adminMe: () => request<{ isAdmin: boolean }>("/api/admin/me"),
   adminClients: () => request<{ clients: AdminClient[] }>("/api/admin/clients"),
   adminInsights: () => request<{ insights: AdminInsights }>("/api/admin/insights"),
+  adminSendExpiryAlerts: () => request<{ results: { business: string; email: string; status: string }[]; sent: number }>("/api/admin/send-expiry-alerts", "POST"),
   adminGrantMembership: (businessId: string, plan: "diagnostic" | "retainer", durationDays: number) =>
     request<{ ok: boolean; businessId: string; plan: string; durationDays: number; access: BusinessAccess }>(
       "/api/admin/grant-membership",
