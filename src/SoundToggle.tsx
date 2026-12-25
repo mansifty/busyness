@@ -116,10 +116,39 @@ function startAmbience(): Engine | null {
 }
 
 export function SoundToggle() {
-  const [on, setOn] = useState(false);
+  // Music starts automatically with the page; the user can switch it off.
+  const [on, setOn] = useState(true);
   const engineRef = useRef<Engine | null>(null);
 
+  function start(): Engine | null {
+    if (engineRef.current) return engineRef.current;
+    const engine = startAmbience();
+    if (!engine) {
+      setOn(false);
+      return null;
+    }
+    engineRef.current = engine;
+    // Browsers may keep the context suspended until a user gesture.
+    void engine.ctx.resume().catch(() => {});
+    return engine;
+  }
+
+  function stop() {
+    engineRef.current?.stop();
+    engineRef.current = null;
+  }
+
   useEffect(() => {
+    const engine = start();
+    // If autoplay is blocked, resume on the first user interaction.
+    if (engine && engine.ctx.state === "suspended") {
+      const resume = () => {
+        void engine.ctx.resume().catch(() => {});
+      };
+      window.addEventListener("click", resume, { once: true });
+      window.addEventListener("keydown", resume, { once: true });
+      window.addEventListener("touchstart", resume, { once: true });
+    }
     return () => {
       engineRef.current?.stop();
       engineRef.current = null;
@@ -128,16 +157,12 @@ export function SoundToggle() {
 
   function toggle() {
     if (on) {
-      engineRef.current?.stop();
-      engineRef.current = null;
+      stop();
       setOn(false);
       return;
     }
-    const engine = startAmbience();
-    if (!engine) return;
-    engineRef.current = engine;
-    void engine.ctx.resume();
-    setOn(true);
+    const engine = start();
+    if (engine) setOn(true);
   }
 
   return (
