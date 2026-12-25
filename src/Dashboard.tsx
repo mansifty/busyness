@@ -110,7 +110,10 @@ export function Dashboard({
   const [chatError, setChatError] = useState("");
   const chatEndRef = useRef<HTMLDivElement>(null);
   const businessId = detail.business.id;
-  const isAdmin = user.email.toLowerCase() === "iftymahirahmed@gmail.com";
+  const [isAdmin, setIsAdmin] = useState(false);
+  useEffect(() => {
+    api.adminMe().then((r) => setIsAdmin(r.isAdmin)).catch(() => setIsAdmin(false));
+  }, []);
 
   function toast(message: string) {
     setToastMessage(message);
