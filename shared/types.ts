@@ -322,6 +322,12 @@ export interface MarketComparison {
   source: string;
 }
 
+export interface DataQualityWarning {
+  field: string;
+  severity: "info" | "warning" | "critical";
+  message: string;
+}
+
 export interface CompetitorCheck {
   name: string;
   url: string;
@@ -380,6 +386,7 @@ export interface AnalysisReport {
   marketingPlan: MarketingPlan;
   actionPlan: ActionStep[];
   dataGaps: string[];
+  dataQualityWarnings?: DataQualityWarning[];
   executiveBrief: ExecutiveBrief;
   marketResearch: MarketResearch;
   stakeholderAlignment: StakeholderAlignment;

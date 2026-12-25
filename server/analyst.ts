@@ -18,6 +18,15 @@ import type {
 } from "../shared/types";
 import { computeMetrics, dataQualityWarnings, formatMoney, formatMultiple, formatPct } from "../shared/calc";
 import { PLAYBOOKS } from "./playbooks";
+import { enrichReport, routeQuestion } from "./agents/orchestrator";
+
+// Re-export agent modules for backward compatibility.
+export { buildStakeholderAlignment, splitItems } from "./agents/discovery";
+export { buildDeepSignals, buildFinancialFindings, buildKpiCorrections, buildProductVerdicts } from "./agents/financial";
+export { runMarketAgent, buildMarketProof } from "./agents/market";
+export { buildActionPlan, buildExecutiveBrief, buildMarketingPlan } from "./agents/strategy";
+export { buildDataQualityWarnings, validateFindings, buildValidationSummary } from "./agents/validation";
+export { routeQuestion, enrichReport } from "./agents/orchestrator";
 import { buildMarketResearch } from "./market";
 import { callAiJson, callAiText, getAiConfig } from "./ai";
 
@@ -1095,25 +1104,27 @@ export async function analyzeBusiness(
 ): Promise<AnalysisReport> {
   const metrics = computeMetrics(input);
   const rules = buildRulesReport(input, metrics, snapshot, options.competitorChecks ?? []);
+  const enriched = enrichReport(rules, input);
   const cfg = getAiConfig();
-  if (!cfg || options.skipAi) return rules;
+  if (!cfg || options.skipAi) return enriched;
 
   try {
     const raw = await callAiJson(AI_SYSTEM_PROMPT, buildAnalysisPrompt(input, metrics, snapshot, rules));
     const { report, accepted } = mergeAiReport(rules, raw);
-    if (!accepted) return rules;
-    return {
+    if (!accepted) return enriched;
+    const aiReport = {
       ...report,
       generatedAt: new Date().toISOString(),
-      source: "ai",
+      source: "ai" as const,
       model: cfg.model,
       provider: cfg.provider,
       healthScore: metrics.healthScore,
       healthLabel: metrics.healthLabel,
     };
+    return enrichReport(aiReport, input);
   } catch (error) {
     console.error("[Busyness] AI analysis failed, using built-in engine:", error instanceof Error ? error.message : error);
-    return rules;
+    return enriched;
   }
 }
 
