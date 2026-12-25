@@ -65,6 +65,7 @@ import {
 import { scanWebsite } from "./website";
 import { getAiMeta } from "./ai";
 import { analyzeBusiness, askAnalyst, buildRulesReport } from "./analyst";
+import { computeAdminInsights } from "./admin-insights";
 import { routeQuestion } from "./agents/orchestrator";
 import { getEmailMeta, sendAccessOtpEmail, sendPasswordResetEmail, sendReportEmail } from "./email";
 import { getOutboundMeta, generateCallBrief, placeOutboundCall, syncOutboundCall, type ProspectSeed } from "./outreach";
@@ -1466,6 +1467,36 @@ async function handleRequest(req: Request): Promise<Response> {
       };
     });
     return json({ clients });
+  }
+
+  if (path === "/api/admin/insights" && req.method === "GET") {
+    const user = currentUser(req);
+    if (!user || !isAdminUser(user)) return fail("Not allowed.", 403);
+    const rows = listAllBusinessRows();
+    const clients = rows.map((row) => {
+      const owner = findUserById(row.user_id);
+      const access = accessFromRow(row);
+      return {
+        id: row.id,
+        name: row.name,
+        sector: row.sector,
+        country: row.country,
+        currency: row.currency,
+        ownerName: owner?.name || "",
+        ownerEmail: owner?.email || "",
+        ownerId: row.user_id,
+        accessTier: access.tier,
+        paid: access.paid,
+        planName: access.planName,
+        paidAt: access.paidAt,
+        expiresAt: access.expiresAt,
+        autoRenew: access.autoRenew,
+        createdAt: row.created_at,
+        updatedAt: row.updated_at,
+      };
+    });
+    const insights = computeAdminInsights(clients);
+    return json({ insights });
   }
 
   if (path === "/api/admin/grant-membership" && req.method === "POST") {

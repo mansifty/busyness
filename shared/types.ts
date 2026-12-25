@@ -541,6 +541,23 @@ export interface User {
   email: string;
 }
 
+export interface AdminInsights {
+  total: number;
+  paid: number;
+  locked: number;
+  expired: number;
+  expiringSoon: number;
+  newThisWeek: number;
+  payingRatio: number;
+  revenuePotential: number;
+  retentionRisk: number;
+  topSector: { name: string; count: number } | null;
+  sectorCounts: Record<string, number>;
+  diagnosedIssues: string[];
+  nextSteps: string[];
+  aiUpgrades: string[];
+}
+
 export interface AdminClient {
   id: string;
   name: string;

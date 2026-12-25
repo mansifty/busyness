@@ -1,12 +1,13 @@
 import { useEffect, useState, useMemo } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { CheckCircle2, Crown, KeyRound, RefreshCw, ShieldCheck, Users, XCircle, Search } from "lucide-react";
-import type { AdminClient, BusinessAccess } from "../shared/types";
+import type { AdminClient, AdminInsights, BusinessAccess } from "../shared/types";
 import { api } from "./api";
 import { Logo, Spinner } from "./ui";
 
 export function AdminPanel({ onToast }: { onToast: (m: string) => void }) {
   const [clients, setClients] = useState<AdminClient[]>([]);
+  const [insights, setInsights] = useState<AdminInsights | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [grantFor, setGrantFor] = useState<AdminClient | null>(null);
@@ -21,8 +22,12 @@ export function AdminPanel({ onToast }: { onToast: (m: string) => void }) {
     setLoading(true);
     setError("");
     try {
-      const res = await api.adminClients();
-      setClients(res.clients);
+      const [clientsRes, insightsRes] = await Promise.all([
+        api.adminClients(),
+        api.adminInsights(),
+      ]);
+      setClients(clientsRes.clients);
+      setInsights(insightsRes.insights);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not load clients.");
     } finally {
@@ -179,39 +184,43 @@ export function AdminPanel({ onToast }: { onToast: (m: string) => void }) {
         <div className="admin-insights-grid">
           <div className="insight-card">
             <strong>Paying ratio</strong>
-            <span>{stats.total > 0 ? Math.round((stats.paid / stats.total) * 100) : 0}% of clients have paid access</span>
+            <span>{insights ? insights.payingRatio : 0}% of clients have paid access</span>
           </div>
           <div className="insight-card">
             <strong>Revenue potential</strong>
-            <span>{stats.locked} locked businesses × $497 = ${stats.locked * 497} if all convert to Growth Diagnostic</span>
+            <span>{insights ? insights.locked : 0} locked businesses × $497 = ${insights ? insights.revenuePotential : 0} if all convert to Growth Diagnostic</span>
           </div>
           <div className="insight-card">
             <strong>Retention risk</strong>
-            <span>{stats.expired} expired + {stats.expiringSoon} expiring soon = {stats.expired + stats.expiringSoon} at risk of churn</span>
+            <span>{insights ? insights.retentionRisk : 0} clients at risk of churn (expired + expiring soon)</span>
           </div>
           <div className="insight-card">
             <strong>Top sector</strong>
-            <span>{Object.entries(clients.reduce((acc: Record<string, number>, c) => { acc[c.sector || "Other"] = (acc[c.sector || "Other"] || 0) + 1; return acc; }, {})).sort((a, b) => b[1] - a[1])[0]?.[0] || "N/A"} ({Object.entries(clients.reduce((acc: Record<string, number>, c) => { acc[c.sector || "Other"] = (acc[c.sector || "Other"] || 0) + 1; return acc; }, {})).sort((a, b) => b[1] - a[1])[0]?.[1] || 0} clients)</span>
+            <span>{insights?.topSector ? `${insights.topSector.name} (${insights.topSector.count} clients)` : "N/A"}</span>
           </div>
+        </div>
+        <div className="insight-list" style={{ marginTop: 16 }}>
+          <h4>Diagnosed issues (admin only)</h4>
+          <ul>
+            {(insights?.diagnosedIssues || []).map((issue, i) => (
+              <li key={i}>{issue}</li>
+            ))}
+          </ul>
         </div>
         <div className="insight-list" style={{ marginTop: 16 }}>
           <h4>Next steps for Busyness to grow</h4>
           <ul>
-            <li>Convert {stats.locked} locked businesses to paid — offer a free 15-min call to show them what the analysis reveals.</li>
-            <li>Renew {stats.expiringSoon} expiring memberships before they lapse — send a reminder 3 days before expiry.</li>
-            <li>Add real-time web search API key (Brave or Serper) to make market research 10x more powerful.</li>
-            <li>Upgrade AI models as new ones release — keep the platform ahead of competitors.</li>
-            <li>Build a referral program: give existing clients a discount for bringing new businesses.</li>
+            {(insights?.nextSteps || []).map((step, i) => (
+              <li key={i}>{step}</li>
+            ))}
           </ul>
         </div>
         <div className="insight-list" style={{ marginTop: 16 }}>
           <h4>AI technology upgrades to stay current</h4>
           <ul>
-            <li>Multi-agent orchestration is now live — 6 specialized agents (discovery, financial, market, strategy, validation, orchestrator).</li>
-            <li>Web search integration added — searches for current industry data when API keys are configured.</li>
-            <li>Next: add streaming AI responses for faster chat experience.</li>
-            <li>Next: add voice-based stakeholder interviews using speech-to-text.</li>
-            <li>Next: add automated weekly profit reports emailed to clients.</li>
+            {(insights?.aiUpgrades || []).map((upgrade, i) => (
+              <li key={i}>{upgrade}</li>
+            ))}
           </ul>
         </div>
       </div>

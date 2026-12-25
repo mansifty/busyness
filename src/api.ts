@@ -1,6 +1,7 @@
 import type {
   AnalysisReport,
   AdminClient,
+  AdminInsights,
   AuthResponse,
   BusinessAccess,
   BusinessDetail,
@@ -59,6 +60,7 @@ export const api = {
   deleteAccount: (password: string) => request<{ ok: boolean }>("/api/account/delete", "POST", { password }),
   adminMe: () => request<{ isAdmin: boolean }>("/api/admin/me"),
   adminClients: () => request<{ clients: AdminClient[] }>("/api/admin/clients"),
+  adminInsights: () => request<{ insights: AdminInsights }>("/api/admin/insights"),
   adminGrantMembership: (businessId: string, plan: "diagnostic" | "retainer", durationDays: number) =>
     request<{ ok: boolean; businessId: string; plan: string; durationDays: number; access: BusinessAccess }>(
       "/api/admin/grant-membership",
