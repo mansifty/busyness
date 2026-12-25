@@ -155,10 +155,16 @@ export async function scanWebsite(rawUrl: string): Promise<WebsiteSnapshot> {
       if (text && !headings.includes(text)) headings.push(text);
     }
 
+    // Extract body text for richer competitor analysis.
+    const bodyMatch = html.match(/<body[^>]*>([\s\S]*?)<\/body>/i);
+    const bodyHtml = bodyMatch ? bodyMatch[1] : html;
+    const bodyText = stripTags(bodyHtml).slice(0, 600);
+
     return {
       title,
       description,
       headings,
+      bodyText: bodyText || undefined,
       scanned: true,
       note: "Public page summary used to understand the offer. No private page was accessed.",
     };

@@ -132,6 +132,7 @@ export interface WebsiteSnapshot {
   title: string;
   description: string;
   headings: string[];
+  bodyText?: string;
   scanned: boolean;
   note: string;
 }

@@ -323,13 +323,27 @@ export async function collectCompetitorChecks(raw: string): Promise<CompetitorCh
     const parts: string[] = [];
     if (snapshot.title) parts.push(`Title: ${snapshot.title}`);
     if (snapshot.description) parts.push(`Public description: ${snapshot.description}`);
-    if (snapshot.headings.length) parts.push(`Headings: ${snapshot.headings.slice(0, 4).join(" · ")}`);
+    if (snapshot.headings.length) parts.push(`Key sections: ${snapshot.headings.slice(0, 6).join(" · ")}`);
+    // Extract pricing mentions and feature keywords from the scanned page.
+    const pageText = `${snapshot.title} ${snapshot.description} ${snapshot.headings.join(" ")} ${snapshot.bodyText || ""}`.toLowerCase();
+    const priceMentions: string[] = [];
+    const priceRegex = /(?:\$|৳|€|£|₹|Rs\.?|BDT|USD)\s?\d[\d,]*(?:\.\d{1,2})?/g;
+    const priceMatches = pageText.match(priceRegex);
+    if (priceMatches && priceMatches.length > 0) {
+      priceMentions.push(`Mentioned prices: ${[...new Set(priceMatches)].slice(0, 5).join(", ")}`);
+    }
+    const featureKeywords = ["free", "premium", "enterprise", "trial", "discount", "shipping", "delivery", "warranty", "guarantee", "refund", "subscription", "monthly", "annual"];
+    const foundFeatures = featureKeywords.filter((kw) => pageText.includes(kw));
+    if (foundFeatures.length > 0) {
+      parts.push(`Offer signals: ${foundFeatures.join(", ")}`);
+    }
+    if (priceMentions.length > 0) parts.push(priceMentions.join(". "));
     checks.push({
       name: snapshot.title || item.replace(/^https?:\/\//, "").replace(/\/$/, ""),
       url,
       scanned: snapshot.scanned,
       summary: snapshot.scanned
-        ? parts.join(". ").slice(0, 500) || "Public page loaded, but no clear title or description was found."
+        ? parts.join(". ").slice(0, 800) || "Public page loaded, but no clear title or description was found."
         : snapshot.note,
     });
   }

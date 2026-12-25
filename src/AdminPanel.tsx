@@ -86,7 +86,14 @@ export function AdminPanel({ onToast }: { onToast: (m: string) => void }) {
     const paid = clients.filter((c) => c.paid).length;
     const locked = clients.filter((c) => !c.paid).length;
     const owners = new Set(clients.map((c) => c.ownerId)).size;
-    return { total, paid, locked, owners };
+    const expired = clients.filter((c) => c.paid && c.expiresAt && new Date(c.expiresAt) < new Date()).length;
+    const expiringSoon = clients.filter((c) => c.paid && c.expiresAt && new Date(c.expiresAt) < new Date(Date.now() + 7 * 24 * 60 * 60 * 1000) && new Date(c.expiresAt) >= new Date()).length;
+    const newThisWeek = clients.filter((c) => new Date(c.createdAt) > new Date(Date.now() - 7 * 24 * 60 * 60 * 1000)).length;
+    return { total, paid, locked, owners, expired, expiringSoon, newThisWeek };
+  }, [clients]);
+
+  const needsApproval = useMemo(() => {
+    return clients.filter((c) => !c.paid || (c.expiresAt && new Date(c.expiresAt) < new Date()));
   }, [clients]);
 
   const filtered = useMemo(() => {
@@ -130,6 +137,73 @@ export function AdminPanel({ onToast }: { onToast: (m: string) => void }) {
       </div>
 
       {error && <div className="alert alert-error">{error}</div>}
+
+      {/* Platform growth dashboard */}
+      <div className="admin-growth-section">
+        <div className="page-head" style={{ marginBottom: 12 }}>
+          <div>
+            <span className="section-kicker"><Crown size={13} /> Platform growth</span>
+            <h2>How Busyness is growing</h2>
+            <p>Businesses created, memberships granted, and what needs your attention.</p>
+          </div>
+        </div>
+        <div className="admin-stats-grid">
+          <div className="stat-card glass">
+            <span className="stat-label">New this week</span>
+            <strong className="stat-value">{stats.newThisWeek}</strong>
+          </div>
+          <div className="stat-card glass">
+            <span className="stat-label">Expiring soon (7 days)</span>
+            <strong className="stat-value">{stats.expiringSoon}</strong>
+          </div>
+          <div className="stat-card glass">
+            <span className="stat-label">Expired memberships</span>
+            <strong className="stat-value">{stats.expired}</strong>
+          </div>
+          <div className="stat-card glass">
+            <span className="stat-label">Paid conversion</span>
+            <strong className="stat-value">{stats.total > 0 ? Math.round((stats.paid / stats.total) * 100) : 0}%</strong>
+          </div>
+        </div>
+      </div>
+
+      {/* Approval queue */}
+      {needsApproval.length > 0 && (
+        <div className="admin-approval-queue glass" style={{ marginBottom: 24, padding: 20 }}>
+          <div className="card-head" style={{ marginBottom: 12 }}>
+            <div>
+              <span className="section-kicker"><KeyRound size={13} /> Needs approval</span>
+              <h3>{needsApproval.length} business{needsApproval.length === 1 ? "" : "es"} need{needsApproval.length === 1 ? "s" : ""} membership</h3>
+            </div>
+          </div>
+          <div className="table-scroll">
+            <table className="data-table">
+              <thead>
+                <tr>
+                  <th>Business</th>
+                  <th>Owner</th>
+                  <th>Status</th>
+                  <th>Action</th>
+                </tr>
+              </thead>
+              <tbody>
+                {needsApproval.slice(0, 10).map((c) => (
+                  <tr key={c.id}>
+                    <td><strong>{c.name}</strong><span className="td-sub">{c.country} · {c.currency}</span></td>
+                    <td><strong>{c.ownerName || "—"}</strong><span className="td-sub">{c.ownerEmail}</span></td>
+                    <td><span className={`pill ${c.paid ? "warning" : "warning"}`}>{c.paid ? "Expired" : "Locked"}</span></td>
+                    <td>
+                      <button className="btn btn-primary btn-sm" onClick={() => openGrant(c)}>
+                        <KeyRound size={14} /> Grant
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
 
       <div className="admin-stats-grid">
         <div className="stat-card glass">
