@@ -72,7 +72,6 @@ import { computeAdminInsights } from "./admin-insights";
 import { routeQuestion } from "./agents/orchestrator";
 import { getAgentMailMeta, handleAgentMailWebhook } from "./agentmail";
 import { getEmailMeta, sendAccessOtpEmail, sendPasswordResetEmail, sendReportEmail, buildMembershipExpiryEmail, sendEmail } from "./email";
-import { getOutboundMeta, generateCallBrief, placeOutboundCall, syncOutboundCall, type ProspectSeed } from "./outreach";
 import { startAutomations } from "./automations";
 import { buildPowerBiPack } from "./export";
 import {
@@ -106,13 +105,9 @@ import {
   type BusinessRecord,
   type LockedBusinessDetail,
   type BusinessSummary,
-  type CallBrief,
   type ChatMessage,
   type EmailResult,
   type MetaResponse,
-  type OutreachPayload,
-  type Prospect,
-  type ProspectStatus,
   type SharedReport,
   type WebsiteSnapshot,
 } from "../shared/types";
@@ -584,110 +579,7 @@ async function handleAuth(req: Request, url: URL, path: string): Promise<Respons
   return null;
 }
 
-interface ProspectRow {
-  id: string;
-  user_id: string;
-  company: string;
-  contact_name: string;
-  role: string;
-  phone: string;
-  email: string;
-  website: string;
-  sector: string;
-  status: string;
-  notes_enc: string;
-  brief_enc: string;
-  call_id: string | null;
-  call_provider: string | null;
-  call_status: string | null;
-  created_at: string;
-  updated_at: string;
-}
 
-const PROSPECT_STATUSES: ProspectStatus[] = [
-  "new",
-  "script_ready",
-  "calling",
-  "called",
-  "follow_up",
-  "meeting_booked",
-  "not_interested",
-];
-
-function getProspectRow(userId: string, id: string): ProspectRow {
-  const row = db
-    .query("SELECT * FROM prospects WHERE id = ? AND user_id = ?")
-    .get(id, userId) as ProspectRow | null;
-  if (!row) throw new HttpError(404, "Prospect not found.");
-  return row;
-}
-
-function rowToProspect(row: ProspectRow): Prospect {
-  const fallbackBrief: CallBrief = {
-    opener: "",
-    whyNow: "",
-    discoveryQuestions: [],
-    valueHook: "",
-    objectionHandling: [],
-    close: "",
-    voicemail: "",
-    complianceLine: "",
-    scriptText: "",
-  };
-  return {
-    id: row.id,
-    company: row.company,
-    contactName: row.contact_name,
-    role: row.role,
-    phone: row.phone,
-    email: row.email,
-    website: row.website,
-    sector: row.sector,
-    status: (PROSPECT_STATUSES.includes(row.status as ProspectStatus) ? row.status : "new") as ProspectStatus,
-    notes: decryptJson<string>(row.notes_enc, ""),
-    brief: decryptJson<CallBrief>(row.brief_enc, fallbackBrief),
-    callId: row.call_id,
-    callProvider: row.call_provider,
-    callStatus: row.call_status,
-    createdAt: row.created_at,
-    updatedAt: row.updated_at,
-  };
-}
-
-function validateProspectSeed(body: Record<string, unknown>): ProspectSeed {
-  const clean = (v: unknown, max: number) =>
-    typeof v === "string" ? v.replace(/[\u0000-\u001f\u007f]/g, " ").replace(/\s+/g, " ").trim().slice(0, max) : "";
-  const company = clean(body.company, 100);
-  if (company.length < 2) throw new HttpError(400, "Enter the company name.");
-  const contactName = clean(body.contactName, 80);
-  const role = clean(body.role, 80);
-  const rawPhone = clean(body.phone, 30).replace(/[\s\-().]/g, "");
-  if (!/^\+[1-9]\d{7,14}$/.test(rawPhone)) {
-    throw new HttpError(400, "Enter the phone number with country code, for example +8801XXXXXXXXX.");
-  }
-  const rawEmail = clean(body.email, 254).toLowerCase();
-  if (rawEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(rawEmail)) {
-    throw new HttpError(400, "Enter a valid email address or leave it blank.");
-  }
-  let website = "";
-  if (clean(body.website, 300)) {
-    try {
-      website = normalizeWebsite(body.website);
-    } catch (error) {
-      throw new HttpError(400, error instanceof Error ? error.message : "Website link is not valid.");
-    }
-  }
-  return {
-    company,
-    contactName,
-    role,
-    phone: rawPhone,
-    email: rawEmail,
-    website,
-    sector: clean(body.sector, 80) || "Other",
-    notes: clean(body.notes, 600),
-  };
-}
 
 async function handleBusinesses(
   req: Request,
@@ -964,187 +856,6 @@ async function handleBusinesses(
   return null;
 }
 
-function advisorBusinessContext(userId: string): string {
-  const row = listBusinessRows(userId).find((r) => rowAccess(r).paid);
-  if (!row) return "";
-  const detail = decryptRow(row);
-  const m = detail.metrics;
-  const lossCount = m.products.filter((p) => p.netProfit < -0.005).length;
-  return `${detail.input.businessName} (${detail.input.sector}): revenue ${formatMoney(m.totalRevenue, m.currency)}, net profit ${formatMoney(m.netProfit, m.currency)}, gross margin ${formatPct(m.grossMarginPct)}, ${lossCount} loss-making offer${lossCount === 1 ? "" : "s"}, health score ${m.healthScore}/100.`;
-}
-
-async function handleOutreach(
-  req: Request,
-  path: string,
-  user: SessionUser,
-): Promise<Response | null> {
-  const meta = getOutboundMeta();
-  const businessContext = advisorBusinessContext(user.id);
-  if (!listBusinessRows(user.id).some((r) => rowAccess(r).paid)) {
-    throw new HttpError(402, "Outbound Desk is part of the paid plan. Unlock a plan to use it.");
-  }
-
-  if (path === "/api/outreach/prospects" && req.method === "GET") {
-    const rows = db
-      .query("SELECT * FROM prospects WHERE user_id = ? ORDER BY updated_at DESC")
-      .all(user.id) as ProspectRow[];
-    const payload: OutreachPayload = {
-      prospects: rows.map(rowToProspect),
-      outboundReady: meta.outboundReady,
-      outboundProvider: meta.outboundProvider,
-    };
-    return json(payload);
-  }
-
-  if (path === "/api/outreach/prospects" && req.method === "POST") {
-    requireRate(`outreach:${user.id}`, 40, 10 * 60_000, "Too many prospects added in a short time.");
-    const body = await readJson(req);
-    const seed = validateProspectSeed(body);
-    const brief = await generateCallBrief(seed, advisorName(user), businessContext);
-    const id = crypto.randomUUID();
-    const now = new Date().toISOString();
-    db.query(
-      `INSERT INTO prospects
-       (id, user_id, company, contact_name, role, phone, email, website, sector, status, notes_enc, brief_enc,
-        call_id, call_provider, call_status, created_at, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'script_ready', ?, ?, NULL, NULL, NULL, ?, ?)`,
-    ).run(
-      id,
-      user.id,
-      seed.company,
-      seed.contactName,
-      seed.role,
-      seed.phone,
-      seed.email,
-      seed.website,
-      seed.sector,
-      encryptJson(seed.notes),
-      encryptJson(brief),
-      now,
-      now,
-    );
-    const row = getProspectRow(user.id, id);
-    return json({ prospect: rowToProspect(row), outboundReady: meta.outboundReady }, 201);
-  }
-
-  const match = path.match(/^\/api\/outreach\/prospects\/([a-f0-9-]{36})(?:\/(script|call|sync))?$/);
-  if (!match) return null;
-  const id = match[1];
-  const action = match[2];
-
-  if (!action && req.method === "PATCH") {
-    const row = getProspectRow(user.id, id);
-    const body = await readJson(req);
-    const now = new Date().toISOString();
-    let status = row.status;
-    let notesEnc = row.notes_enc;
-    if (typeof body.status === "string") {
-      if (!PROSPECT_STATUSES.includes(body.status as ProspectStatus)) {
-        throw new HttpError(400, "Choose a valid prospect status.");
-      }
-      status = body.status;
-    }
-    if (typeof body.notes === "string") {
-      notesEnc = encryptJson(body.notes.trim().slice(0, 600));
-    }
-    db.query("UPDATE prospects SET status = ?, notes_enc = ?, updated_at = ? WHERE id = ? AND user_id = ?").run(
-      status,
-      notesEnc,
-      now,
-      id,
-      user.id,
-    );
-    return json({ prospect: rowToProspect(getProspectRow(user.id, id)) });
-  }
-
-  if (!action && req.method === "DELETE") {
-    getProspectRow(user.id, id);
-    db.query("DELETE FROM prospects WHERE id = ? AND user_id = ?").run(id, user.id);
-    return json({ ok: true });
-  }
-
-  if (action === "script" && req.method === "POST") {
-    requireRate(`outreach-script:${user.id}`, 30, 10 * 60_000, "Too many script requests.");
-    const row = getProspectRow(user.id, id);
-    const prospect = rowToProspect(row);
-    const seed: ProspectSeed = {
-      company: prospect.company,
-      contactName: prospect.contactName,
-      role: prospect.role,
-      phone: prospect.phone,
-      email: prospect.email,
-      website: prospect.website,
-      sector: prospect.sector,
-      notes: prospect.notes,
-    };
-    const brief = await generateCallBrief(seed, advisorName(user), advisorBusinessContext(user.id));
-    db.query("UPDATE prospects SET brief_enc = ?, updated_at = ? WHERE id = ? AND user_id = ?").run(
-      encryptJson(brief),
-      new Date().toISOString(),
-      id,
-      user.id,
-    );
-    return json({ prospect: rowToProspect(getProspectRow(user.id, id)) });
-  }
-
-  if (action === "call" && req.method === "POST") {
-    requireRate(`outreach-call:${user.id}`, 12, 10 * 60_000, "Too many call requests.");
-    const body = await readJson(req);
-    if (body.confirmed !== true) {
-      throw new HttpError(400, "Confirm that this is a lawful business contact and that you approve this single call.");
-    }
-    if (!meta.outboundReady) {
-      throw new HttpError(
-        503,
-        "Outbound calling is not connected. Add BLAND_API_KEY to .env.local to place real calls. The script is ready to use.",
-      );
-    }
-    const row = getProspectRow(user.id, id);
-    const prospect = rowToProspect(row);
-    const seed: ProspectSeed = {
-      company: prospect.company,
-      contactName: prospect.contactName,
-      role: prospect.role,
-      phone: prospect.phone,
-      email: prospect.email,
-      website: prospect.website,
-      sector: prospect.sector,
-      notes: prospect.notes,
-    };
-    const call = await placeOutboundCall(seed, prospect.brief, advisorName(user), advisorBusinessContext(user.id));
-    if (!call.ok || !call.callId) throw new HttpError(502, call.message);
-    const now = new Date().toISOString();
-    db.query(
-      "UPDATE prospects SET call_id = ?, call_provider = 'bland', call_status = 'queued', status = 'calling', updated_at = ? WHERE id = ? AND user_id = ?",
-    ).run(call.callId, now, id, user.id);
-    return json({ prospect: rowToProspect(getProspectRow(user.id, id)), message: call.message });
-  }
-
-  if (action === "sync" && req.method === "POST") {
-    const row = getProspectRow(user.id, id);
-    if (!row.call_id || row.call_provider !== "bland") {
-      throw new HttpError(400, "This prospect has no call to sync yet.");
-    }
-    const result = await syncOutboundCall(row.call_id);
-    if (!result.ok) throw new HttpError(502, result.message);
-    const providerStatus = result.status || "unknown";
-    let status = row.status;
-    if (["completed", "ended", "done"].includes(providerStatus) && ["calling", "script_ready", "new"].includes(row.status)) {
-      status = "called";
-    }
-    db.query("UPDATE prospects SET call_status = ?, status = ?, updated_at = ? WHERE id = ? AND user_id = ?").run(
-      providerStatus,
-      status,
-      new Date().toISOString(),
-      id,
-      user.id,
-    );
-    return json({ prospect: rowToProspect(getProspectRow(user.id, id)), message: result.message });
-  }
-
-  return null;
-}
-
 async function handleAgentMailWebhookRoute(req: Request): Promise<Response> {
   const declared = Number(req.headers.get("content-length") || 0);
   if (declared > 1_000_000) throw new HttpError(413, "Request is too large.");
@@ -1416,7 +1127,6 @@ async function handleRequest(req: Request): Promise<Response> {
   if (path === "/api/meta" && req.method === "GET") {
     const payload: MetaResponse = {
       ...getAiMeta(),
-      ...getOutboundMeta(),
       ...getEmailMeta(),
       ...getBillingMeta(),
       ...getGoogleSheetMeta(),
@@ -1732,9 +1442,6 @@ async function handleRequest(req: Request): Promise<Response> {
     const businessResponse = await handleBusinesses(req, url, path, user);
     if (businessResponse) return businessResponse;
 
-    const outreachResponse = await handleOutreach(req, path, user);
-    if (outreachResponse) return outreachResponse;
-
     return fail("API route not found.", 404);
   }
 
@@ -1786,7 +1493,6 @@ const server = Bun.serve({
 
 const meta = getAiMeta();
 const email = getEmailMeta();
-const outbound = getOutboundMeta();
 const adminConfigured = Boolean((process.env.ADMIN_UNLOCK_CODE || "").trim());
 if (isProduction() && !adminConfigured) {
   throw new Error("ADMIN_UNLOCK_CODE must be set in production.");
@@ -1805,7 +1511,6 @@ console.log("  Busyness is running");
 console.log(`  Local:    http://127.0.0.1:${PORT}`);
 console.log(`  AI:       ${meta.aiReady ? meta.aiLabel : "built-in analyst engine (add GOOGLE_API_KEY or OPENAI_API_KEY for AI writing)"}`);
 console.log(`  Email:    ${email.emailReady ? `Resend (${email.emailFrom})` : "not connected (add RESEND_API_KEY + EMAIL_FROM; OTP codes are logged only in local development)"}`);
-console.log(`  Calls:    ${outbound.outboundReady ? "Bland AI connected" : "not connected (add BLAND_API_KEY)"}`);
 console.log(`  Sheet:    ${getGoogleSheetMeta().googleSheetReady ? "Google Sheet sync configured" : "not connected (add GOOGLE_SHEET_WEBHOOK_URL + GOOGLE_SHEET_KEY)"}`);
 const agentMail = getAgentMailMeta();
 console.log(`  AgentMail: ${agentMail.agentMailReady ? `agent inbox ready${agentMail.agentMailInbox ? ` (${agentMail.agentMailInbox})` : ""} · replies via /api/webhooks/agentmail` : "not connected (add AGENTMAIL_API_KEY)"}`);

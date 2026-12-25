@@ -12,7 +12,6 @@ import {
   Mail,
   Megaphone,
   Pencil,
-  PhoneCall,
   Plus,
   Presentation,
   SendHorizontal,
@@ -34,7 +33,6 @@ import type {
 import { api } from "./api";
 import { AdminPanel } from "./AdminPanel";
 import { Boardroom } from "./Boardroom";
-import { OutreachDesk } from "./OutreachDesk";
 import { Logo, Spinner } from "./ui";
 import {
   DataRoomTab,
@@ -45,7 +43,7 @@ import {
   ReportTab,
 } from "./Tabs";
 
-type Tab = "overview" | "report" | "marketing" | "lab" | "projects" | "outreach" | "data" | "admin";
+type Tab = "overview" | "report" | "marketing" | "lab" | "projects" | "data" | "admin";
 
 const NAV: { id: Tab; label: string; icon: typeof LayoutDashboard; group: "work" | "win" }[] = [
   { id: "overview", label: "Overview", icon: LayoutDashboard, group: "work" },
@@ -53,7 +51,6 @@ const NAV: { id: Tab; label: string; icon: typeof LayoutDashboard; group: "work"
   { id: "marketing", label: "Marketing Plan", icon: Megaphone, group: "work" },
   { id: "lab", label: "Rescue Lab", icon: SlidersHorizontal, group: "work" },
   { id: "data", label: "Data Room", icon: Database, group: "work" },
-  { id: "outreach", label: "Outbound Desk", icon: PhoneCall, group: "win" },
   { id: "projects", label: "Proof Vault", icon: FolderKanban, group: "win" },
 ];
 
@@ -291,7 +288,7 @@ export function Dashboard({
     >
       <item.icon size={17} />
       <span>{item.label}</span>
-      {item.id === "outreach" && <em className="nav-new">NEW</em>}
+      
     </button>
   );
 
@@ -407,7 +404,6 @@ export function Dashboard({
               {tab === "marketing" && <MarketingTab detail={detail} onOpenBoardroom={openBoardroom} />}
               {tab === "lab" && <LabTab detail={detail} />}
               {tab === "projects" && <ProjectsTab onToast={toast} />}
-              {tab === "outreach" && <OutreachDesk meta={meta} onToast={toast} />}
               {tab === "admin" && isAdmin && <AdminPanel onToast={toast} />}
               {tab === "data" && (
                 <DataRoomTab
@@ -560,7 +556,7 @@ export function Dashboard({
                 <div>
                   <span className="section-kicker">Delete account</span>
                   <h2>{user.email}</h2>
-                  <p>This deletes your account and every business, report, chat message, prospect, and client link you own. It cannot be undone.</p>
+                  <p>This deletes your account and every business, report, chat message, and client link you own. It cannot be undone.</p>
                 </div>
                 <button className="icon-btn" onClick={() => setAccountDeleteOpen(false)} aria-label="Close"><X size={18} /></button>
               </div>

@@ -497,7 +497,7 @@ export const PLANS: PlanInfo[] = [
       "Everything in Growth Diagnostic for your businesses",
       "Fresh analysis and Boardroom Mode each month",
       "Unlimited analyst questions on your numbers",
-      "Outbound calling desk and client share links",
+      "Client share links for read-only reports",
       "Priority email support",
     ],
   },
@@ -587,8 +587,6 @@ export interface MetaResponse {
   aiReady: boolean;
   aiLabel: string;
   googleSheetReady?: boolean;
-  outboundReady: boolean;
-  outboundProvider: "bland" | null;
   emailReady: boolean;
   emailFrom: string | null;
   stripeReady: boolean;
@@ -597,52 +595,6 @@ export interface MetaResponse {
   plans: PlanInfo[];
   advisorWhatsapp: string;
   advisorWhatsappPhone: string;
-}
-
-export type ProspectStatus =
-  | "new"
-  | "script_ready"
-  | "calling"
-  | "called"
-  | "follow_up"
-  | "meeting_booked"
-  | "not_interested";
-
-export interface CallBrief {
-  opener: string;
-  whyNow: string;
-  discoveryQuestions: string[];
-  valueHook: string;
-  objectionHandling: { objection: string; response: string }[];
-  close: string;
-  voicemail: string;
-  complianceLine: string;
-  scriptText: string;
-}
-
-export interface Prospect {
-  id: string;
-  company: string;
-  contactName: string;
-  role: string;
-  phone: string;
-  email: string;
-  website: string;
-  sector: string;
-  status: ProspectStatus;
-  notes: string;
-  brief: CallBrief;
-  callId: string | null;
-  callProvider: string | null;
-  callStatus: string | null;
-  createdAt: string;
-  updatedAt: string;
-}
-
-export interface OutreachPayload {
-  prospects: Prospect[];
-  outboundReady: boolean;
-  outboundProvider: "bland" | null;
 }
 
 export const EMPTY_PRODUCT: ProductInput = {

@@ -8,13 +8,9 @@ import type {
   BusinessDetailResponse,
   BusinessInput,
   BusinessSummary,
-  CallBrief,
   ChatMessage,
   EmailResult,
   MetaResponse,
-  OutreachPayload,
-  Prospect,
-  ProspectStatus,
   SharedReport,
   User,
 } from "../shared/types";
@@ -124,26 +120,6 @@ export const api = {
 
   publicReport: (token: string) => request<SharedReport>(`/api/public/report/${encodeURIComponent(token)}`),
 
-  outreach: () => request<OutreachPayload>("/api/outreach/prospects"),
-  addProspect: (payload: {
-    company: string;
-    contactName: string;
-    role: string;
-    phone: string;
-    email: string;
-    website: string;
-    sector: string;
-    notes: string;
-  }) => request<{ prospect: Prospect; outboundReady: boolean }>("/api/outreach/prospects", "POST", payload),
-  updateProspect: (id: string, payload: { status?: ProspectStatus; notes?: string }) =>
-    request<{ prospect: Prospect }>(`/api/outreach/prospects/${id}`, "PATCH", payload),
-  deleteProspect: (id: string) => request<{ ok: boolean }>(`/api/outreach/prospects/${id}`, "DELETE"),
-  regenScript: (id: string) =>
-    request<{ prospect: Prospect }>(`/api/outreach/prospects/${id}/script`, "POST", {}),
-  callProspect: (id: string, confirmed: boolean) =>
-    request<{ prospect: Prospect; message: string }>(`/api/outreach/prospects/${id}/call`, "POST", { confirmed }),
-  syncCall: (id: string) =>
-    request<{ prospect: Prospect; message: string }>(`/api/outreach/prospects/${id}/sync`, "POST", {}),
 };
 
 export function downloadExport(businessId: string): void {
@@ -176,4 +152,4 @@ export async function copyText(text: string): Promise<boolean> {
   }
 }
 
-export type { CallBrief, AnalysisReport };
+export type { AnalysisReport };

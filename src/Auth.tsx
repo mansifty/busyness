@@ -142,7 +142,7 @@ export function AuthView({
               <p className="auth-card-sub">
                 {mode === "signup"
                   ? "Create your account and private workspace. Your full review unlock price is shown before payment."
-                  : "Sign in to your businesses, reports, and outbound desk."}
+                  : "Sign in to your businesses and reports."}
               </p>
             </>
           )}

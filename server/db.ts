@@ -447,7 +447,7 @@ export function deleteUserAccount(userId: string, email: string): boolean {
     db.query("DELETE FROM audit_log WHERE actor = ?").run(email);
     db.query("DELETE FROM access_otps WHERE email = ?").run(email);
     db.query("DELETE FROM password_resets WHERE email = ?").run(email);
-    // Sessions, businesses, messages, prospects and emails cascade from the user row.
+    // Sessions, businesses, messages, and emails cascade from the user row.
     const result = db.query("DELETE FROM users WHERE id = ?").run(userId);
     return result.changes > 0;
   });

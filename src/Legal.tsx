@@ -31,7 +31,7 @@ function PrivacyBody() {
           cash, loans, working capital, goals, and any text you add in the wizard or chat.
         </li>
         <li><strong>Public website snapshot:</strong> title, description, and headings from the website link you provide.</li>
-        <li><strong>Reports and messages:</strong> the generated analysis, chat questions and answers, and Outbound Desk prospect records.</li>
+        <li><strong>Reports and messages:</strong> the generated analysis, chat questions and answers.</li>
         <li><strong>Payment data:</strong> plan, payment reference, access dates, and Stripe identifiers. Card numbers are handled by Stripe and are never stored by Busyness.</li>
         <li><strong>Session cookie:</strong> one cookie (<code>bb_session</code>) keeps you signed in. It is required for the app to work.</li>
         <li><strong>Security records:</strong> hashed one-time codes, expiry times, and an audit log of admin and payment events.</li>
@@ -42,7 +42,6 @@ function PrivacyBody() {
         <li>To create your account, sign you in, reset your password, and confirm paid access.</li>
         <li>To calculate your analysis report, dashboard, product verdicts, and plans.</li>
         <li>To email you access codes, password reset codes, and the report you ask us to send.</li>
-        <li>To place an outbound call only when you confirm a single call and a lawful business contact.</li>
         <li>To sync your client records to your own Google Sheet only when you press the sync button.</li>
         <li>To keep the service secure and to record admin and payment events in an audit log.</li>
       </ul>
@@ -59,13 +58,12 @@ function PrivacyBody() {
           business inputs, metrics, and report text may be sent to write strategy text and answer chat questions. The
           system is instructed to treat your text as data, not as commands.
         </li>
-        <li><strong>Bland AI:</strong> places outbound calls when calling is connected and you confirm a call.</li>
         <li><strong>Google Sheets:</strong> stores a copy of the client records you choose to sync. You own and control that sheet.</li>
       </ul>
 
       <h2>4. How data is protected</h2>
       <ul>
-        <li>Business inputs, reports, chat messages, website snapshots, and prospect notes are encrypted at rest with AES-256-GCM.</li>
+        <li>Business inputs, reports, chat messages, and website snapshots are encrypted at rest with AES-256-GCM.</li>
         <li>Every record is scoped to the signed-in owner. Another account cannot read or change it.</li>
         <li>Passwords are hashed with Argon2id. One-time codes are keyed hashes, not plain text.</li>
         <li>API keys and payment secrets stay on the server and never reach your browser.</li>
@@ -77,7 +75,7 @@ function PrivacyBody() {
         <li>You can delete a single business in the Data Room. This removes its report, chat history, email logs, and client link.</li>
         <li>
           You can delete your account in the Data Room. This removes your account, every business, report, chat message,
-          prospect record, client link, and related audit entries. Active Stripe subscriptions are cancelled first.
+          client link, and related audit entries. Active Stripe subscriptions are cancelled first.
         </li>
         <li>Expired sessions and one-time codes are cleaned up automatically.</li>
         <li>Your own Google Sheet is controlled by you. Deleting data in Busyness does not delete rows you already synced to your sheet.</li>
@@ -140,7 +138,6 @@ function TermsBody() {
       <ul>
         <li>Use Busyness only for lawful business purposes and only with data you have the right to use.</li>
         <li>Do not try to bypass payment, copy the service, overload it, or access another account's records.</li>
-        <li>Outbound calling: you must confirm that each contact is a lawful business contact and that you approve the single call. Calls may disclose an automated assistant where the law requires it.</li>
         <li>Do not use Busyness to mislead clients about results. Reports are illustrative and marked as decision support.</li>
       </ul>
 
@@ -160,7 +157,7 @@ function TermsBody() {
       <h2>7. Availability and changes</h2>
       <p>
         We work to keep Busyness available and accurate, but the service is provided as is. Features, plans, and
-        providers may change. Third-party services such as Stripe, Resend, AI providers, Bland AI, and Google may be
+        providers may change. Third-party services such as Stripe, Resend, AI providers, and Google may be
         unavailable at times.
       </p>
 

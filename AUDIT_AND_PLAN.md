@@ -21,7 +21,7 @@ Date: 2026-12-25
 
 | File | Lines | Role |
 |------|-------|------|
-| `server/index.ts` | ~1,650 | HTTP router, all API endpoints, auth, business CRUD, admin, outreach, Stripe webhook |
+| `server/index.ts` | ~1,650 | HTTP router, all API endpoints, auth, business CRUD, admin, Stripe webhook |
 | `server/analyst.ts` | ~1,325 | Rules report builder, deep signals, stakeholder alignment, executive brief |
 | `server/market.ts` | ~444 | Sector benchmarks, competitor scanning, market research |
 | `server/calc.ts` (shared) | ~400 | Financial metrics computation |
@@ -32,7 +32,6 @@ Date: 2026-12-25
 | `server/validate.ts` | ~100 | Input validation |
 | `server/email.ts` | ~150 | Resend email sending |
 | `server/billing.ts` | ~300 | Stripe integration |
-| `server/outreach.ts` | ~250 | Bland AI outbound calls |
 | `server/export.ts` | ~200 | Power BI ZIP export |
 | `src/Wizard.tsx` | ~600 | 6-step business input form |
 | `src/Dashboard.tsx` | ~400 | Main workspace with tabs |
@@ -65,7 +64,7 @@ Date: 2026-12-25
 - **Impact**: Users may trust unsupported answers.
 
 #### W5: Monolithic server file
-- **Current**: `server/index.ts` is ~1,650 lines handling all routing, auth, business CRUD, admin, outreach, Stripe, and more.
+- **Current**: `server/index.ts` is ~1,650 lines handling all routing, auth, business CRUD, admin, Stripe, and more.
 - **Problem**: Hard to maintain, test, and extend. No separation of concerns.
 - **Impact**: Adding new features (research, discovery, analytics) is risky.
 
@@ -166,7 +165,7 @@ Date: 2026-12-25
 
 ## 4. Architectural Recommendations
 
-1. **Split `server/index.ts`** into route modules: `routes/auth.ts`, `routes/businesses.ts`, `routes/admin.ts`, `routes/outreach.ts`, `routes/billing.ts`.
+1. **Split `server/index.ts`** into route modules: `routes/auth.ts`, `routes/businesses.ts`, `routes/admin.ts`, `routes/billing.ts`.
 2. **Split `server/analyst.ts`** into: `agents/discovery.ts`, `agents/financial.ts`, `agents/market.ts`, `agents/strategy.ts`, `agents/validation.ts`, `agents/reporting.ts`.
 3. **Add a research service** that can search the web (using a search API like Google Custom Search or Brave Search) and extract structured information.
 4. **Add a conversation engine** that maintains state across multiple turns and asks adaptive questions.

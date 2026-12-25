@@ -8,7 +8,6 @@ import {
   Globe2,
   Lock,
   Mail,
-  PhoneCall,
   Presentation,
   ScanEye,
   ShieldCheck,
@@ -62,9 +61,9 @@ const FEATURES = [
     tone: "emerald",
   },
   {
-    icon: PhoneCall,
-    title: "Outbound client desk",
-    text: "Get a sharp call brief for each prospect, disclosure-ready. Place the call through a voice provider when connected.",
+    icon: Sparkles,
+    title: "Business AI decisions",
+    text: "Get a business AI solution for product, margin, and pre-production decisions.",
     tone: "amber",
   },
   {
@@ -392,13 +391,13 @@ export function Landing({
         <Reveal className="section-head">
           <span className="section-kicker">How you earn</span>
           <h2>Turn one review into recurring revenue.</h2>
-          <p>Charge for the diagnosis. Keep the client on a monthly retainer. Add outbound calling and client share links.</p>
+          <p>Charge for the diagnosis. Keep the client on a monthly retainer. Add client share links.</p>
         </Reveal>
         <div className="steps-grid">
           {[
             { n: "01", title: "Charge per review", text: "One Growth Diagnostic per business. The client pays before unlocking the full report." },
             { n: "02", title: "Monthly retainer", text: "Keep the client on Boardroom Partner for fresh analysis, questions, and reporting every month." },
-            { n: "03", title: "Outbound desk", text: "Use the call briefs to win new clients. Each won client is another review and retainer." },
+            { n: "03", title: "Client share links", text: "Share read-only client links. Each new client is another review and retainer." },
           ].map((s, i) => (
             <Reveal key={s.n} delay={i * 0.1} className="step-card glass">
               <div className="step-top"><span className="step-n">{s.n}</span><TrendingUp size={22} /></div>
@@ -423,7 +422,6 @@ export function Landing({
               <span><Lock size={16} /> AES-256-GCM encryption for stored business data</span>
               <span><ShieldCheck size={16} /> Every record scoped to the signed-in owner</span>
               <span><Mail size={16} /> Client links are read-only, private, and paid-only</span>
-              <span><Globe2 size={16} /> Outbound calls disclose the automated assistant and respect opt-outs</span>
             </div>
           </div>
           <div className="security-visual" aria-hidden="true">

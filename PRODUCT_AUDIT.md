@@ -50,7 +50,6 @@ server/          # Backend (18 files + 6 agent modules)
   web-search.ts  # Web search integration (154 lines)
   email.ts       # Resend email (388 lines)
   export.ts      # Excel/CSV export (210 lines)
-  outreach.ts    # Prospect/call management (254 lines)
   playbooks.ts   # Sales playbooks (579 lines)
   website.ts     # Website generation (179 lines)
   automations.ts # Automation stubs (79 lines)
@@ -201,15 +200,13 @@ src/             # Frontend (21 TSX files)
 | 43 | Admin audit log view | Fully Implemented | `GET /api/admin/audit-log`, `listAuditLog()` |
 | 44 | Admin-only diagnosed issues | Fully Implemented | Part of insights endpoint |
 
-### 3.7 Outreach & Prospects
+### 3.7 Sales Playbooks (outbound calling removed)
 
 | # | Feature | Status | Evidence |
 |---|---------|--------|----------|
-| 45 | Prospect management | Fully Implemented | `prospects` table, CRUD in index.ts, encrypted notes/brief |
-| 46 | AI prospect brief generation | Fully Implemented | `server/outreach.ts` calls AI for brief |
-| 47 | Outbound calling (Vapi) | Partial | `server/outreach.ts` has call integration; requires `VAPI_API_KEY` (not set) |
-| 48 | Sales playbooks | Fully Implemented | `server/playbooks.ts`, 579 lines, sector-specific playbooks |
-| 49 | Outreach desk UI | Fully Implemented | `OutreachDesk.tsx`, 436 lines |
+| 45 | Sales playbooks | Fully Implemented | `server/playbooks.ts`, 579 lines, sector-specific playbooks |
+
+Outbound calling, prospect management, and the outreach desk UI were removed to focus the product on business AI analysis.
 
 ### 3.8 Website Generation
 
@@ -291,8 +288,6 @@ src/             # Frontend (21 TSX files)
 8. **No HTTPS redirect.** The server does not redirect HTTP to HTTPS. Relies on reverse proxy configuration.
 
 9. **Website generation is not deployable.** `server/website.ts` generates HTML but there is no hosting/deployment mechanism. Generated sites exist only in memory/DB.
-
-10. **Outbound calling (Vapi) is not configured.** `VAPI_API_KEY` is unset. The outreach calling feature is UI-only.
 
 11. **Google Sheet sync is not live.** Requires manual Apps Script redeployment with "Anyone" access.
 
@@ -400,7 +395,6 @@ src/             # Frontend (21 TSX files)
 | `EMAIL_FROM` | No | Email sender address |
 | `BRAVE_SEARCH_API_KEY` | No (empty) | Web search (Brave) |
 | `SERPER_API_KEY` | No (empty) | Web search (Serper) |
-| `VAPI_API_KEY` | No | Outbound calling |
 | `PRODUCT_HANDOVER_TOKEN` | No | Admin handover |
 | `DATABASE_PATH` | No (default) | DB location |
 | `APP_URL` | No | OTP verification, email links |

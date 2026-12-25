@@ -6,8 +6,8 @@ products lose money after all costs, corrected KPIs, a 14-day action plan, a mar
 engine, and a read-only client link.
 
 - **Stack:** Bun + TypeScript server, React 19 frontend, SQLite (encrypted at rest),
-  optional AI providers (Gemini / OpenAI), optional Stripe, Resend email, Bland AI
-  outbound calling, Google Sheet sync.
+  optional AI providers (Gemini / OpenAI), optional Stripe, Resend email,
+  Google Sheet sync.
 - **Access model:** paid only. Growth Diagnostic $497 one-time (7 days). Boardroom
   Partner $997/month (30 days). Bank transfer + OTP unlock, or Stripe.
 

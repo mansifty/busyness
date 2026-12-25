@@ -31,7 +31,6 @@ import {
   Mail,
   Megaphone,
   Pencil,
-  PhoneCall,
   RefreshCw,
   Rocket,
   ScanEye,
@@ -1186,7 +1185,7 @@ export function DataRoomTab({
         <div className="glass panel-card">
           <div className="card-head"><div><span className="section-kicker"><ShieldCheck size={13} /> Security posture</span><h3>How this business is protected</h3></div></div>
           <ul className="security-list">
-            <li><CheckCircle2 size={16}/><span><strong>Encrypted at rest.</strong> Business inputs, analysis, website snapshot, prospects, and messages use AES-256-GCM.</span></li>
+            <li><CheckCircle2 size={16}/><span><strong>Encrypted at rest.</strong> Business inputs, analysis, website snapshot, and messages use AES-256-GCM.</span></li>
             <li><CheckCircle2 size={16}/><span><strong>Owner-scoped.</strong> Every API call requires your signed-in session and checks the record owner.</span></li>
             <li><CheckCircle2 size={16}/><span><strong>Private client view.</strong> The share link is read-only and hides raw inputs, contact email, and financing fields.</span></li>
             <li><CheckCircle2 size={16}/><span><strong>Server-only keys.</strong> Provider, email, and calling keys never reach the browser.</span></li>
@@ -1283,7 +1282,7 @@ export function DataRoomTab({
 
         <div className="glass panel-card">
           <div className="card-head"><div><span className="section-kicker"><Trash2 size={13} /> Account</span><h3>Delete my account</h3></div></div>
-          <p>This deletes your account, all of your businesses, reports, chat history, prospect records, and client links. Active Stripe subscriptions are cancelled first. It cannot be undone.</p>
+          <p>This deletes your account, all of your businesses, reports, chat history, and client links. Active Stripe subscriptions are cancelled first. It cannot be undone.</p>
           <button className="btn btn-danger" onClick={onDeleteAccount}><Trash2 size={16}/> Delete account</button>
         </div>
       </div>
