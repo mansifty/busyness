@@ -1,0 +1,11 @@
+node_modules
+data
+backups
+.env
+.env.local
+.git
+public/app.*
+public/chunk-*
+*.log
+.DS_Store
+EOF

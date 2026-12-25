@@ -1,0 +1,26 @@
+services:
+  - type: web
+    name: busyness
+    runtime: docker
+    plan: starter
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: HOST
+        value: 0.0.0.0
+      - key: PORT
+        value: "3000"
+      - key: DATABASE_PATH
+        value: /var/data/busybusiness.sqlite
+      - key: APP_ENCRYPTION_KEY
+        sync: false
+      - key: ADMIN_UNLOCK_CODE
+        sync: false
+      - key: APP_URL
+        sync: false
+disks:
+  - name: data
+    mountPath: /var/data
+    sizeGB: 1
+EOF
